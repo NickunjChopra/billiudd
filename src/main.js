@@ -9,6 +9,7 @@ import { createPickups, createScore, RING } from './pickups.js';
 import { createEffects } from './effects.js';
 import { createInput } from './input.js';
 import { createCameraRig } from './camera.js';
+import { createWarp } from './warp.js';
 import { createQuality } from './quality.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -41,6 +42,7 @@ function boot() {
   const pickups = createPickups(scene, { world });
   const effects = createEffects(scene);
   const rig = createCameraRig(world);
+  const warp = createWarp(renderer);
   const camera = rig.camera;
   const input = createInput(canvas);
   const audio = createAudio();
@@ -252,7 +254,10 @@ function boot() {
         happy = 1;
         ui.popup(`+${pts}`, e.golden ? 'Golden ring!' : score.combo > 1 ? `Ring x${score.combo}` : 'Nice!');
         audio.ring(score.combo);
-        if (e.golden) audio.boost();
+        if (e.golden) {
+          audio.boost();
+          if (Math.random() < 0.5) { cat.lookBack(); happy = 0; } // the look has its own smile
+        }
         if (meowWait <= 0 && (e.golden || Math.random() < 0.3)) { audio.meow('happy', pitchOf(catId)); meowWait = 5; }
         effects.burst(s.pos, s.fwd, s.speed, e.golden, true);
       } else {
@@ -315,6 +320,9 @@ function boot() {
     if (flying) rig.chase(dt, s);
     else rig.orbit(dt, catRig.position);
     world.update(dt, camera, s.pos);
+    // the lens starts bending a little above cruising speed
+    const rush = clamp((s.speed - 74) / 62, 0, 1);
+    warp.update(dt, flying ? Math.min(1, rush * (2 - rush) + s.boost * 0.2) : 0);
     effects.setVisible(flying);
     effects.update(dt, flight, camera, world, flying, renderer.domElement.height);
 
@@ -352,7 +360,7 @@ function boot() {
     last = now;
     if (state === 'play') quality.frame(raw); // before drawing: resizing clears the canvas
     tick(Math.min(raw, 1 / 20));
-    if (state !== 'pause' || dirty) { renderer.render(scene, camera); dirty = false; }
+    if (state !== 'pause' || dirty) { renderer.render(scene, camera); warp.render(); dirty = false; }
     if (debug) {
       frames++; fpsT += raw;
       if (fpsT > 0.5) {
@@ -368,10 +376,11 @@ function boot() {
 
   window.__billi = {
     get state() { return state; },
-    flight, world, renderer, input, pickups, score, camera, start, pause, land, home,
+    flight, world, renderer, warp, input, get cat() { return cat; }, pickups, score, camera, start, pause, land, home,
     step(seconds) {
       for (let left = seconds; left > 1e-6; left -= 1 / 60) tick(Math.min(left, 1 / 60));
       renderer.render(scene, camera);
+      warp.render();
       return state;
     },
   };

@@ -2,15 +2,15 @@
 import * as THREE from 'three';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const MAXP = 320, LINES = 46, TRAIL = 9;
+const MAXP = 320, LINES = 46, TRAIL = 14, STEP = 0.75;
 const PUFFS = {
   meadow: [0x9ed36a, 0xffe14d], lakes: [0xbfe6a0, 0xffb3d1], autumn: [0xf2792b, 0xd9452f],
   desert: [0xf0c98a, 0xdca266], snow: [0xffffff, 0xdcebff],
 };
+const RAINBOW = [0xffffff, 0xff7a93, 0xffb25c, 0xffec70, 0x86ec9c, 0x74d0ff, 0xc9a4ff, 0xffffff];
 const SPARK = [0xfff6b0, 0xff8fc4, 0xffffff, 0x9fe8ff];
 
 export function createEffects(scene) {
-  const color = new THREE.Color();
   const tmp = new THREE.Vector3(), nrm = new THREE.Vector3(), right = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 0, 1);
 
@@ -51,10 +51,10 @@ export function createEffects(scene) {
   }
 
   function burst(at, fwd, speed, golden, big) {
-    const n = big ? 34 : 10;
+    const n = big ? 44 : 10;
     for (let i = 0; i < n; i++) {
       spawn(at, big ? 3 : 0.8, fwd.x * speed * 0.75, fwd.y * speed * 0.75, fwd.z * speed * 0.75, big ? 24 : 9,
-        big ? 0.9 : 0.5, big ? 0.9 : 0.55, golden ? (i % 2 ? 0xffd21f : 0xfff3a0) : SPARK[i % SPARK.length], 6, 1.2);
+        big ? 0.9 : 0.5, big ? 0.38 : 0.3, golden ? (i % 2 ? 0xffd21f : 0xfff3a0) : SPARK[i % SPARK.length], 6, 1.2);
     }
   }
 
@@ -68,18 +68,45 @@ export function createEffects(scene) {
   const streaks = Array.from({ length: LINES }, (_, i) => ({ a: (i / LINES) * Math.PI * 2 * 7.3, f: 0.66 + Math.random() * 0.42, d: Math.random() * 30 + 4 }));
   const dummy = new THREE.Object3D();
 
-  // Trail ribbon
-  const tPos = new Float32Array(TRAIL * 6), tCol = new Float32Array(TRAIL * 8), tIdx = [];
+  // Trail: a waving rainbow ribbon with glitter that stays where it was laid
+  const tPos = new Float32Array(TRAIL * 6), tInfo = new Float32Array(TRAIL * 6), tIdx = [];
   for (let i = 0; i < TRAIL - 1; i++) { const a = i * 2; tIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   const tGeo = new THREE.BufferGeometry();
   tGeo.setAttribute('position', attr(tPos, 3));
-  tGeo.setAttribute('color', attr(tCol, 4));
+  tGeo.setAttribute('info', attr(tInfo, 3)); // across 0..1, metres along the path, fade
   tGeo.setIndex(tIdx);
-  const trail = new THREE.Mesh(tGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  const tMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { time: { value: 0 }, glow: { value: 0 } },
+    vertexShader: 'attribute vec3 info; varying vec3 vI; void main(){ vI = info; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    // colours are written as screen colours
+    fragmentShader: `precision highp float; uniform float time, glow; varying vec3 vI;
+      float hash(vec2 p){ p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+      vec3 band(float i){
+        return i < 0.5 ? vec3(1.0, 0.33, 0.45) : i < 1.5 ? vec3(1.0, 0.62, 0.25) : i < 2.5 ? vec3(1.0, 0.90, 0.32)
+          : i < 3.5 ? vec3(0.40, 0.88, 0.50) : i < 4.5 ? vec3(0.32, 0.76, 1.0) : vec3(0.72, 0.52, 1.0); }
+      void main(){
+        float x = clamp(vI.x, 0.0, 0.9999) * 6.0, i = floor(x);
+        vec3 col = mix(band(i), band(min(i + 1.0, 5.0)), smoothstep(0.8, 1.0, fract(x)));
+        // a sheen running down the ribbon
+        col += 0.16 * sin(vI.y * 1.6 + time * 9.0);
+        // glitter: tiny round flakes, each twinkling at its own pace
+        vec2 g = vec2(vI.x * 9.0, vI.y * 7.0), cell = floor(g);
+        float h = hash(cell);
+        float flake = smoothstep(0.5, 0.15, length(fract(g) - 0.5));
+        float twinkle = pow(0.5 + 0.5 * sin(time * (6.0 + 9.0 * h) + h * 40.0), 6.0);
+        float spark = flake * twinkle * step(0.45, h);
+        col = mix(col, vec3(1.0), spark * 0.95);
+        float side = smoothstep(0.0, 0.07, vI.x) * smoothstep(1.0, 0.93, vI.x);
+        gl_FragColor = vec4(col, vI.z * side * min(1.0, 0.72 + 0.28 * glow + spark));
+      }`,
+  });
+  const trail = new THREE.Mesh(tGeo, tMat);
   trail.frustumCulled = false;
   scene.add(trail);
   const history = Array.from({ length: TRAIL }, () => new THREE.Vector3());
   const head = new THREE.Vector3();
+  let laid = 0, clock = 0, glitterAcc = 0;
 
   // Blob shadow
   const sGeo = new THREE.CircleGeometry(1, 20);
@@ -147,7 +174,7 @@ export function createEffects(scene) {
 
     // Speed lines
     const strength = flying ? clamp((s.speed - 78) / 70, 0, 1) + s.skim01 * 0.45 + s.boost * 0.4 : 0;
-    lineMat.opacity += (Math.min(0.5, strength * 0.5) - lineMat.opacity) * (1 - Math.exp(-dt * 4));
+    lineMat.opacity += (Math.min(0.62, strength * 0.62) - lineMat.opacity) * (1 - Math.exp(-dt * 4));
     lines.visible = flying && lineMat.opacity > 0.01;
     if (lines.visible) {
       lines.position.copy(camera.position);
@@ -167,30 +194,45 @@ export function createEffects(scene) {
       lines.instanceMatrix.needsUpdate = true;
     }
 
-    // Trail: a short ribbon behind the tail.
-    head.copy(pos).addScaledVector(fwd, -1.5);
-    if (head.distanceTo(history[1]) > 1) {
-      for (let i = TRAIL - 1; i > 0; i--) history[i].copy(history[i - 1]);
+    // Trail: points are laid a fixed distance apart, so the ribbon is equally long at any speed or frame rate.
+    clock = (clock + dt) % 600;
+    head.copy(pos).addScaledVector(fwd, -1.0);
+    let gap = head.distanceTo(history[1]);
+    if (gap > 60) { for (const h of history) h.copy(head); gap = 0; }
+    for (; gap > STEP; gap -= STEP) {
+      tmp.copy(history[1]).lerp(head, STEP / gap);
+      for (let i = TRAIL - 1; i > 1; i--) history[i].copy(history[i - 1]);
+      history[1].copy(tmp);
+      laid = (laid + STEP) % 4096;
     }
     history[0].copy(head);
     trail.position.copy(pos);
     right.set(Math.cos(s.yaw), 0, -Math.sin(s.yaw));
-    const alpha = flying ? 0.2 + speed01 * 0.25 + s.boost * 0.3 : 0;
-    color.setHex(s.boost > 0.05 ? 0xffe27a : 0xffffff);
+    tMat.uniforms.time.value = clock;
+    tMat.uniforms.glow.value = s.boost;
+    const wide = 0.34 + 0.1 * speed01 + 0.1 * s.boost;
     for (let i = 0; i < TRAIL; i++) {
-      const k = 1 - i / (TRAIL - 1);
-      const w = 0.13 * k;
+      const u = i ? Math.min(1, ((i - 1) * STEP + gap) / ((TRAIL - 2) * STEP)) : 0;
+      const w = wide * (1 - 0.45 * u) * Math.min(1, 0.45 + u * 6);
+      const wave = Math.sin(clock * 11 - u * 9) * 0.2 * u;
       for (let side = 0; side < 2; side++) {
-        const j = i * 2 + side, m = side ? w : -w;
-        tPos[j * 3] = history[i].x - pos.x + right.x * m;
-        tPos[j * 3 + 1] = history[i].y - pos.y;
-        tPos[j * 3 + 2] = history[i].z - pos.z + right.z * m;
-        tCol[j * 4] = color.r; tCol[j * 4 + 1] = color.g; tCol[j * 4 + 2] = color.b;
-        tCol[j * 4 + 3] = alpha * k * k;
+        const j = (i * 2 + side) * 3, m = side ? w : -w;
+        tPos[j] = history[i].x - pos.x + right.x * m;
+        tPos[j + 1] = history[i].y - pos.y + wave + m * s.bank * 0.5;
+        tPos[j + 2] = history[i].z - pos.z + right.z * m;
+        tInfo[j] = side; tInfo[j + 1] = i ? laid - (i - 1) * STEP : laid + gap; tInfo[j + 2] = flying ? (1 - u) ** 1.3 : 0;
       }
     }
     tGeo.attributes.position.needsUpdate = true;
-    tGeo.attributes.color.needsUpdate = true;
+    tGeo.attributes.info.needsUpdate = true;
+
+    // Loose glitter drifting off the ribbon
+    if (flying) {
+      glitterAcc += dt * (16 + 30 * speed01 + 30 * s.boost);
+      for (; glitterAcc >= 1; glitterAcc--) {
+        spawn(history[1 + Math.floor(Math.random() * 4)], 0.4, fwd.x * s.speed * 0.86, fwd.y * s.speed * 0.86 + 0.6, fwd.z * s.speed * 0.86, 1.6, 0.55, 0.15, RAINBOW[Math.floor(Math.random() * RAINBOW.length)], 2, 0.2);
+      }
+    }
 
     // Shadow
     world.normalAt(pos.x, pos.z, nrm);

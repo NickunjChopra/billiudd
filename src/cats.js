@@ -444,6 +444,7 @@ export function createCat(id) {
   let m = -1; // 0 pose .. 1 fly
   let clock = 0, straight = 0, glance = 0, glanceSide = 1, blinkIn = 2.2, blink = 0, phase = 0, wag = 0;
   let jiggle = 0, jiggleV = 0, wasHappy = 0, wasTumble = 0, wasPitch = 0; // squash spring
+  let glanceLen = 1.2, proud = false; // proud: the look back after a golden ring
   let peek = 0, steer = 0, happy = 0, tumble = 0, speed = 0, expr = EXPR.open;
   const tailBase = new THREE.Vector3();
   let st = null;
@@ -454,7 +455,8 @@ export function createCat(id) {
     // fly: streams back and curls up; pose: sweeps round to one side and curls up
     let elF = bushy ? 0.1 + 0.95 * s : jamun ? 0.2 + 0.2 * s + 1.5 * s ** 3 : 0.25 + 0.8 * s;
     let elP = -0.15 + (bushy ? 1.7 : 1.55) * s * s;
-    const el = lerp(elP, elF, m) + cos(wag * 0.8 - s * 3) * 0.14 * m + st.pitch * 0.25 * m;
+    // while the cat looks back the tail drops out of the way of its face
+    const el = lerp(elP, elF * (1 - peek) - 0.55 * peek, m) + cos(wag * 0.8 - s * 3) * 0.14 * m + st.pitch * 0.25 * m;
     const yaw = lerp(1.25 + 0.7 * s * s + wave * 0.5, wave * 0.8 + steer * 0.9 * s + 0.3 + (jamun ? 1.3 : bushy ? 1.35 : 1.45) * s, m) + sin(clock * 22 - s * 5) * tumble * 0.8;
     out.set(sin(yaw) * cos(el), sin(el), cos(yaw) * cos(el));
   };
@@ -516,16 +518,18 @@ export function createCat(id) {
 
     // glance back after a long straight stretch
     if (m > 0.9 && abs(state.steerX || 0) < 0.2 && abs(pitch) < 0.25 && !tumble) straight += dt;
-    else { straight = 0; glance = min(glance, 0.2); }
-    if (straight > 7 && glance <= 0) { glance = 1.2; straight = 0; }
+    else { straight = 0; if (!proud || tumble) glance = min(glance, 0.2); }
+    if (straight > 7 && glance <= 0) { glance = glanceLen = 1.2; proud = false; straight = 0; }
     glance = max(0, glance - dt);
-    const g = (peek = smooth(0, 0.28, glance) * smooth(0, 0.28, 1.2 - glance));
+    const g = (peek = smooth(0, 0.28, glance) * smooth(0, 0.28, glanceLen - glance));
+    if (glance <= 0) proud = false;
+    const beam = proud ? g : 0;
 
     blinkIn -= dt;
     if (blinkIn <= 0) { blink = 0.13; blinkIn = 2.2 + Math.random() * 3; }
     blink -= dt;
 
-    const next = tumble > 0.45 ? EXPR.ouch : tumble > 0.02 ? EXPR.wide : happy > 0.15 ? EXPR.happy : blink > 0 ? EXPR.blink : EXPR.open;
+    const next = tumble > 0.45 ? EXPR.ouch : tumble > 0.02 ? EXPR.wide : happy > 0.15 || (proud && g > 0.5 && glance < glanceLen - 0.55) ? EXPR.happy : blink > 0 ? EXPR.blink : EXPR.open;
     if (next !== expr) showExpr(faceTex, (expr = next));
 
     const t = state.t ?? clock;
@@ -538,10 +542,10 @@ export function createCat(id) {
     rig.scale.set(1 + j * 0.14, 1 - j * 0.16, 1 + j * 0.05);
 
     // head
-    head.position.set(-glanceSide * 0.22 * g, lerp(0.51, 0.23, m) + breathe * 0.012 + 0.3 * g, lerp(-0.08, -0.57, m) + 0.1 * g);
+    head.position.set(-glanceSide * 0.22 * g, lerp(0.51, 0.23, m) + breathe * 0.012 + 0.3 * g + 0.2 * beam, lerp(-0.08, -0.57, m) + 0.1 * g);
     head.rotation.y = -steer * 0.34 * (1 - g) + glanceSide * 2.8 * g;
     head.rotation.x = lerp(-0.02, pitch * 0.2, m) + 0.2 * g + happy * 0.06;
-    head.rotation.z = -steer * 0.14 + wiggle * 0.14 + glanceSide * 0.12 * g + sin(clock * 19) * tumble * 0.3 + sin(t * 0.7) * 0.05 * (1 - m);
+    head.rotation.z = -steer * 0.14 + wiggle * 0.14 + glanceSide * 0.12 * g + sin(clock * 13) * 0.09 * beam + sin(clock * 19) * tumble * 0.3 + sin(t * 0.7) * 0.05 * (1 - m);
 
     for (const e of ears) {
       const s = e.userData.side;
@@ -554,7 +558,7 @@ export function createCat(id) {
     const rear = 2 * c - 0.44; // the chest stays under the head, so a shorter body moves the rump forward
     body.position.set(0, lerp(0.95 * c - 0.88, -0.06, m), lerp(0.14, c - 0.44, m));
     body.rotation.x = lerp(1.2, 0, m);
-    body.rotation.y = steer * 0.08 * m + sin(phase * 0.5) * 0.05 * m;
+    body.rotation.y = steer * 0.08 * m + glanceSide * 0.3 * beam + sin(phase * 0.5) * 0.05 * m;
     body.rotation.z = sin(phase * 0.5 + 0.8) * 0.05 * m + wiggle * 0.1;
     body.scale.set(1 + breathe * 0.012 + j * 0.1, 1 + breathe * 0.02 - j * 0.1, 1);
 
@@ -601,7 +605,7 @@ export function createCat(id) {
       for (const w of acc.wings) {
         const s = w.userData.side;
         w.position.set(s * a * 0.6, lerp(-0.14, b * 0.8, m), lerp(0.42, 0.2, m));
-        w.rotation.set(lerp(1.15, 0.72, m), -s * lerp(0.15, 0.2, m), s * (lerp(0.45, 0.5, m) + flap * 0.4 * (1 + flail)));
+        w.rotation.set(lerp(1.15, 0.72, m), -s * lerp(0.15, 0.2, m), s * (lerp(0.45, 0.5, m) - 0.75 * peek * m + flap * 0.4 * (1 + flail) * (1 - 0.5 * peek)));
       }
     }
   }
@@ -609,5 +613,14 @@ export function createCat(id) {
   update(0, { t: 0, steerX: 0, pitch: 0, speed01: 0, tumble: 0, happy: 0, mode: 'pose' });
   m = -1; // the first real update snaps to its mode
 
-  return { group, update, dispose() { kit.dispose(); group.removeFromParent(); group.clear(); } };
+  // Turn round and beam at the player.
+  function lookBack() {
+    if (proud || tumble > 0) return;
+    if (glance <= 0) glanceSide = Math.random() < 0.5 ? -1 : 1;
+    glance = glanceLen = 1.9;
+    proud = true; straight = 0;
+    jiggleV += 5;
+  }
+
+  return { group, update, lookBack, dispose() { kit.dispose(); group.removeFromParent(); group.clear(); } };
 }
