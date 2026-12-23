@@ -70,6 +70,9 @@ function boot() {
   let best = Number(store.get('billiudd.best')) || 0;
   let state = 'menu', t = 0, flightT = 0, happy = 0, topSpeed = 0, flights = 0, hintStep = -1;
   let biomeId = '', phase = '', bannerWait = 0, musicWait = 0, grazeWait = 0, meowWait = 0;
+  // Barrel roll after some golden rings: one turn around a point just above the cat. Looks only; steering is unaffected.
+  const ROLL = 0.95;
+  let rollT = 0, rollDir = 1;
   const catState = { t: 0, steerX: 0, pitch: 0, speed01: 0, tumble: 0, happy: 0, mode: 'pose' };
   const hud = { score: 0, speedKmh: 0, altitude: 0, fish: 0, combo: 0, comboT: 0, distanceKm: 0, boost01: 0 };
 
@@ -131,7 +134,7 @@ function boot() {
   ui.setBest(best);
   input.onStick = (x0, y0, x, y) => (x0 === undefined ? ui.stickHide() : ui.stick(x0, y0, x, y));
 
-  const pitchOf = (id) => ({ laddu: 0.85, jamun: 1, barfi: 1.2 })[id] ?? 1;
+  const pitchOf = (id) => ({ laddu: 0.85, jamun: 1, barfi: 1.2, chomu: 0.7 })[id] ?? 1;
   const night = () => clamp((0.12 - world.sunDir.y) / 0.3, 0, 1);
   function music(on) { audio.setMusic(on, night()); }
 
@@ -256,7 +259,7 @@ function boot() {
         audio.ring(score.combo);
         if (e.golden) {
           audio.boost();
-          if (Math.random() < 0.5) { cat.lookBack(); happy = 0; } // the look has its own smile
+          if (rollT <= 0 && Math.random() < 0.5) { rollT = ROLL; rollDir = input.x < -0.1 ? 1 : input.x > 0.1 ? -1 : Math.random() < 0.5 ? 1 : -1; }
         }
         if (meowWait <= 0 && (e.golden || Math.random() < 0.3)) { audio.meow('happy', pitchOf(catId)); meowWait = 5; }
         effects.burst(s.pos, s.fwd, s.speed, e.golden, true);
@@ -307,6 +310,10 @@ function boot() {
     if (!flying) catRig.position.y += Math.sin(t * 1.7) * 0.22;
     catRig.rotation.set(flying ? s.pitch : 0, flying ? s.yaw : 0, flying ? s.bank : 0);
     catSpin.rotation.set(flying && s.tumble > 0 ? Math.sin(s.spin) * 0.5 : 0, 0, flying ? s.spin : 0);
+    rollT = flying && s.tumble === 0 ? Math.max(0, rollT - dt) : 0;
+    const rp = 1 - rollT / ROLL, rollA = rollT > 0 ? rollDir * Math.PI * 2 * rp * rp * (3 - 2 * rp) : 0;
+    catSpin.rotation.z += rollA;
+    catSpin.position.set(-Math.sin(rollA) * 1.3, (1 - Math.cos(rollA)) * 1.3, 0);
     happy = Math.max(0, happy - dt * 0.9);
     catState.t = t;
     catState.steerX = flying ? input.x : 0;
@@ -376,7 +383,7 @@ function boot() {
 
   window.__billi = {
     get state() { return state; },
-    flight, world, renderer, warp, input, get cat() { return cat; }, pickups, score, camera, start, pause, land, home,
+    flight, world, renderer, warp, input, roll(d = 1) { rollT = ROLL; rollDir = d; }, pickups, score, camera, start, pause, land, home,
     step(seconds) {
       for (let left = seconds; left > 1e-6; left -= 1 / 60) tick(Math.min(left, 1 / 60));
       renderer.render(scene, camera);

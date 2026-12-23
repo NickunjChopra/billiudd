@@ -4,7 +4,7 @@ const b = await chromium.launch({ executablePath: homedir()+'/.cache/ms-playwrig
 let err=0;
 async function open(w,h,touch){const c=await b.newContext({viewport:{width:w,height:h},isMobile:touch,hasTouch:touch});const p=await c.newPage();p.on('pageerror',e=>{err++;console.log('ERR',e.message)});p.on('request',r=>{if(!/^(file|data|blob):/.test(r.url()))console.log('NETWORK',r.url())});await p.goto('file://'+process.cwd()+'/dist/index.html?q=low&seed=5');await p.waitForTimeout(2000);return [p,c]}
 const st=p=>p.evaluate(()=>{const s=__billi.flight.state;return [__billi.state,+s.yaw.toFixed(2),+s.pitch.toFixed(2),+__billi.input.x.toFixed(2),+__billi.input.y.toFixed(2)]});
-const label=p=>p.evaluate(()=>document.querySelector('#ui').innerText.match(/Laddu|Jamun|Barfi/)?.[0]);
+const label=p=>p.evaluate(()=>document.querySelector('#ui').innerText.match(/Laddu|Jamun|Barfi|Chomu/)?.[0]);
 const touch=(async()=>{const [p,c]=await open(412,915,true);
  const btns=await p.evaluate(()=>[...document.querySelectorAll('button')].map(x=>x.getAttribute('aria-label')||x.innerText));console.log('buttons',btns.join('|'));
  await p.locator('button:visible',{hasText:/fly/i}).first().tap();await p.waitForTimeout(500);console.log('started',await st(p));

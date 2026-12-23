@@ -1,4 +1,4 @@
-// The three flying cats: model building and animation.
+// The flying cats: model building and animation.
 import * as THREE from 'three';
 import { OUTLINE, smoothNormals, withOutline, paintFlat, blob, ellipsoid, rings, merge, cloth, tailTube } from './cats/geo.js';
 import { markingTexture, faceTexture, showExpr, patch, edge, mix, rgb, FACE, EXPR } from './cats/paint.js';
@@ -7,6 +7,7 @@ export const CATS = [
   { id: 'laddu', name: 'Laddu', blurb: 'Round, ginger and heroic. Naps at supersonic speed.', color: '#f08a2c' },
   { id: 'jamun', name: 'Jamun', blurb: 'A dapper tuxedo who never musses a whisker.', color: '#1fa39a' },
   { id: 'barfi', name: 'Barfi', blurb: 'A fluffy calico with teeny wings and big dreams.', color: '#e8739a' },
+  { id: 'chomu', name: 'Chomu', blurb: 'He is the night. He is also late for dinner.', color: '#f2b705' },
 ];
 
 const INK = '#4a2f2a';
@@ -43,12 +44,21 @@ const LOOKS = {
     face: { eyeX: 0.4, eyeY: -0.045, eyeRx: 0.178, eyeRy: 0.222, iris: ['#1b2450', '#3567b8', '#8fe0f0'], lash: true, ink: '#4a2a22', lid: '#4a2a22', blush: 'rgba(255,100,135,0.52)' },
     whisker: 0x8a5a48,
   },
+  chomu: { // the caped crusader: broad shoulders, tall pointed ears, a cowl marking and a very serious brow
+    head: [0.7, 0.585, 0.59], body: [0.6, 0.51, 0.54], cheek: 0.09, tuft: 0,
+    ear: { w: 0.215, h: 0.66, x: 0.56, tilt: 0.2, round: 0.06 },
+    leg: { front: 0.43, hind: 0.36, r: 0.17 },
+    tail: { len: 1.1, r: 0.115 },
+    face: { eyeX: 0.4, eyeY: -0.04, eyeRx: 0.185, eyeRy: 0.195, iris: ['#2d4a78', '#7fb4e8', '#eafaff'], rim: '#f4f7ff', brow: '#262733', ink: '#2c2024', lid: '#f4f7ff', blush: 'rgba(255,120,150,0.38)' },
+    whisker: 0xe9ebf5,
+  },
 };
 
 // ---------- coat patterns (unit direction on the part; -Z is the nose end) ----------
 const C = {
   orange: rgb(0xf7a445), stripe: rgb(0xd5691f), cream: rgb(0xfff0d2),
   tux: rgb(0x333a4e), white: rgb(0xfbf8f2),
+  cowl: rgb(0x2a2b38), dusk: rgb(0x737b93), mist: rgb(0xd3d6e2),
   calico: rgb(0xfff4e2), ginger: rgb(0xf29a3e), cocoa: rgb(0x6b4234),
 };
 const set = (out, c) => { out[0] = c[0]; out[1] = c[1]; out[2] = c[2]; };
@@ -86,7 +96,17 @@ const HEAD_COAT = {
   },
 };
 
+HEAD_COAT.chomu = (x, y, z, o) => {
+  set(o, C.cowl);
+  // the cowl stops just below the eyes, so the mouth shows on the pale fur
+  if (z < 0.35) mix(o, C.mist, edge(-0.252 + 0.02 * abs(x) - y, 0.012) * edge(0.35 - z, 0.03));
+};
+
 const BODY_COAT = {
+  chomu(x, y, z, o) {
+    set(o, C.dusk);
+    mix(o, C.mist, edge(1 - Math.hypot(x / 0.55, (y + 0.55) / 0.6, (z + 0.75) / 0.8), 0.05));
+  },
   laddu(x, y, z, o) {
     set(o, C.orange);
     const top = smooth(-0.15, 0.25, y);
@@ -109,16 +129,19 @@ const BODY_COAT = {
 
 // leg colours: [upper, paw] for front-left(-x), front-right, hind-left, hind-right
 const LEGS = {
+  chomu: [[0x737b93, 0x2a2b38], [0x737b93, 0x2a2b38], [0x737b93, 0x2a2b38], [0x737b93, 0x2a2b38]],
   laddu: [[0xf7a445, 0xfff0d2], [0xf7a445, 0xfff0d2], [0xf7a445, 0xfff0d2], [0xf7a445, 0xfff0d2]],
   jamun: [[0x333a4e, 0xfbf8f2], [0x333a4e, 0xfbf8f2], [0x333a4e, 0xfbf8f2], [0x333a4e, 0xfbf8f2]],
   barfi: [[0xfff4e2, 0xfff4e2], [0xf29a3e, 0xfff4e2], [0x6b4234, 0xfff4e2], [0xfff4e2, 0xfff4e2]],
 };
 const TAIL_COAT = {
+  chomu: (s) => (s > 0.62 ? 0x2a2b38 : 0x737b93),
   laddu: (s) => (s > 0.86 || (s > 0.3 && s < 0.42) || (s > 0.57 && s < 0.69) ? 0xd5691f : 0xf7a445),
   jamun: (s) => (s > 0.84 ? 0xfbf8f2 : 0x333a4e),
   barfi: (s) => (s < 0.3 ? 0xfff4e2 : s < 0.62 ? 0xf29a3e : s < 0.8 ? 0x6b4234 : 0xfff4e2),
 };
 const EARS = { // [left(-x) , right] outer colour, tip colour
+  chomu: [[0x2a2b38, 0x2a2b38], [0x2a2b38, 0x2a2b38]],
   laddu: [[0xf7a445, 0xd5691f], [0xf7a445, 0xd5691f]],
   jamun: [[0x333a4e, 0x333a4e], [0x333a4e, 0x333a4e]],
   barfi: [[0x6b4234, 0x6b4234], [0xf29a3e, 0xf29a3e]],
@@ -395,22 +418,36 @@ export function createCat(id) {
 
   // ----- accessories -----
   const acc = {};
+  const caped = id === 'laddu' || id === 'chomu', hero = id === 'chomu';
   if (id !== 'barfi') {
     const clothMat = kit.toon({ vertexColors: true, side: THREE.DoubleSide });
-    const main = id === 'laddu' ? 0xe8373f : 0x1fb0a6;
+    const main = hero ? 0x343655 : caped ? 0xe8373f : 0x1fb0a6;
     // neck wrap: a fat torus hugging the chest
-    const ring = new THREE.TorusGeometry(1, id === 'laddu' ? 0.12 : 0.21, 8, 28);
-    ring.scale(look.body[0] * 0.87, look.body[1] * 0.87, id === 'laddu' ? 0.36 : 0.4);
+    const ring = new THREE.TorusGeometry(1, caped ? 0.12 : 0.21, 8, 28);
+    ring.scale(look.body[0] * 0.87, look.body[1] * 0.87, caped ? 0.36 : 0.4);
     ring.deleteAttribute('uv');
     paintFlat(withOutline(smoothNormals(ring)), main);
     acc.neck = kit.part(ring, kit.vc, rig);
     const make = (cols, len) => {
-      const m = new THREE.Mesh(kit.own(cloth(cols, len, main, id === 'laddu' ? 0x7e2430 : 0x14605f)), clothMat);
+      const m = new THREE.Mesh(kit.own(cloth(cols, len, main, hero ? 0x6a6fb0 : caped ? 0x7e2430 : 0x14605f)), clothMat);
       m.frustumCulled = false;
       rig.add(m);
       return m;
     };
-    if (id === 'laddu') {
+    if (hero) {
+      // enough columns for the scalloped hem
+      acc.cape = make([-1, -0.94, -0.94, -0.84, -0.72, -0.6, -0.48, -0.4, -0.333, -0.26, -0.16, 0, 0.16, 0.26, 0.333, 0.4, 0.48, 0.6, 0.72, 0.84, 0.94, 0.94, 1], 12);
+      // chest badge: a little cat head on gold
+      const ear = (s) => ellipsoid(0.02, 0.042, 0.016, 0x2a2b38, 8, 6).rotateZ(-s * 0.3).translate(s * 0.042, 0.036, -0.05);
+      acc.button = kit.part(merge([ellipsoid(0.165, 0.105, 0.045, 0xffc928, 16, 10), ellipsoid(0.07, 0.048, 0.02, 0x2a2b38, 12, 8).translate(0, -0.008, -0.045), ear(-1), ear(1)]), kit.vc, rig);
+      // utility belt, fixed to the body so it wobbles along
+      const belt = new THREE.TorusGeometry(1, 0.075, 8, 36);
+      belt.scale(look.body[0] * 1.15, look.body[1] * 1.15, 0.8);
+      belt.deleteAttribute('uv');
+      paintFlat(withOutline(smoothNormals(belt)), 0xffc928);
+      kit.part(belt, kit.vc, body).position.z = 0.2;
+      kit.part(ellipsoid(0.1, 0.05, 0.085, 0xffe27a), kit.vc, body).position.set(0, -look.body[1] * 1.19, 0.2);
+    } else if (caped) {
       acc.cape = make([-1, -0.92, -0.92, -0.62, -0.3, 0, 0.3, 0.62, 0.92, 0.92, 1], 12);
       acc.button = kit.part(ellipsoid(0.085, 0.085, 0.05, 0xffcf3f), kit.vc, rig);
     } else {
@@ -444,7 +481,6 @@ export function createCat(id) {
   let m = -1; // 0 pose .. 1 fly
   let clock = 0, straight = 0, glance = 0, glanceSide = 1, blinkIn = 2.2, blink = 0, phase = 0, wag = 0;
   let jiggle = 0, jiggleV = 0, wasHappy = 0, wasTumble = 0, wasPitch = 0; // squash spring
-  let glanceLen = 1.2, proud = false; // proud: the look back after a golden ring
   let peek = 0, steer = 0, happy = 0, tumble = 0, speed = 0, expr = EXPR.open;
   const tailBase = new THREE.Vector3();
   let st = null;
@@ -455,16 +491,16 @@ export function createCat(id) {
     // fly: streams back and curls up; pose: sweeps round to one side and curls up
     let elF = bushy ? 0.1 + 0.95 * s : jamun ? 0.2 + 0.2 * s + 1.5 * s ** 3 : 0.25 + 0.8 * s;
     let elP = -0.15 + (bushy ? 1.7 : 1.55) * s * s;
-    // while the cat looks back the tail drops out of the way of its face
-    const el = lerp(elP, elF * (1 - peek) - 0.55 * peek, m) + cos(wag * 0.8 - s * 3) * 0.14 * m + st.pitch * 0.25 * m;
+    const el = lerp(elP, elF, m) + cos(wag * 0.8 - s * 3) * 0.14 * m + st.pitch * 0.25 * m;
     const yaw = lerp(1.25 + 0.7 * s * s + wave * 0.5, wave * 0.8 + steer * 0.9 * s + 0.3 + (jamun ? 1.3 : bushy ? 1.35 : 1.45) * s, m) + sin(clock * 22 - s * 5) * tumble * 0.8;
     out.set(sin(yaw) * cos(el), sin(el), cos(yaw) * cos(el));
   };
 
   const capeShape = (u, v, out) => {
     const [a, b] = look.body;
+    if (hero) v *= 1.08 - 0.24 * abs(cos(u * 1.5 * PI)); // three scallops with pointed tips
     const f = sin(phase * 2.2 - v * 5.5 + u * 1.3) * (0.02 + 0.075 * v) * (0.5 + speed);
-    const w = a * (0.64 + 0.8 * v);
+    const w = a * (0.64 + (hero ? 1.15 : 0.8) * v);
     const x = u * w;
     // fly: drapes over the back and lifts off behind
     const fy = b * 1.02 - u * u * (0.2 - 0.14 * v) + 0.14 * sin(v * 2.6) + v * 0.02 + f - 0.14 * peek * sin(v * 3);
@@ -518,18 +554,16 @@ export function createCat(id) {
 
     // glance back after a long straight stretch
     if (m > 0.9 && abs(state.steerX || 0) < 0.2 && abs(pitch) < 0.25 && !tumble) straight += dt;
-    else { straight = 0; if (!proud || tumble) glance = min(glance, 0.2); }
-    if (straight > 7 && glance <= 0) { glance = glanceLen = 1.2; proud = false; straight = 0; }
+    else { straight = 0; glance = min(glance, 0.2); }
+    if (straight > 7 && glance <= 0) { glance = 1.2; straight = 0; }
     glance = max(0, glance - dt);
-    const g = (peek = smooth(0, 0.28, glance) * smooth(0, 0.28, glanceLen - glance));
-    if (glance <= 0) proud = false;
-    const beam = proud ? g : 0;
+    const g = (peek = smooth(0, 0.28, glance) * smooth(0, 0.28, 1.2 - glance));
 
     blinkIn -= dt;
     if (blinkIn <= 0) { blink = 0.13; blinkIn = 2.2 + Math.random() * 3; }
     blink -= dt;
 
-    const next = tumble > 0.45 ? EXPR.ouch : tumble > 0.02 ? EXPR.wide : happy > 0.15 || (proud && g > 0.5 && glance < glanceLen - 0.55) ? EXPR.happy : blink > 0 ? EXPR.blink : EXPR.open;
+    const next = tumble > 0.45 ? EXPR.ouch : tumble > 0.02 ? EXPR.wide : happy > 0.15 ? EXPR.happy : blink > 0 ? EXPR.blink : EXPR.open;
     if (next !== expr) showExpr(faceTex, (expr = next));
 
     const t = state.t ?? clock;
@@ -542,10 +576,10 @@ export function createCat(id) {
     rig.scale.set(1 + j * 0.14, 1 - j * 0.16, 1 + j * 0.05);
 
     // head
-    head.position.set(-glanceSide * 0.22 * g, lerp(0.51, 0.23, m) + breathe * 0.012 + 0.3 * g + 0.2 * beam, lerp(-0.08, -0.57, m) + 0.1 * g);
+    head.position.set(-glanceSide * 0.22 * g, lerp(0.51, 0.23, m) + breathe * 0.012 + 0.3 * g, lerp(-0.08, -0.57, m) + 0.1 * g);
     head.rotation.y = -steer * 0.34 * (1 - g) + glanceSide * 2.8 * g;
     head.rotation.x = lerp(-0.02, pitch * 0.2, m) + 0.2 * g + happy * 0.06;
-    head.rotation.z = -steer * 0.14 + wiggle * 0.14 + glanceSide * 0.12 * g + sin(clock * 13) * 0.09 * beam + sin(clock * 19) * tumble * 0.3 + sin(t * 0.7) * 0.05 * (1 - m);
+    head.rotation.z = -steer * 0.14 + wiggle * 0.14 + glanceSide * 0.12 * g + sin(clock * 19) * tumble * 0.3 + sin(t * 0.7) * 0.05 * (1 - m);
 
     for (const e of ears) {
       const s = e.userData.side;
@@ -558,7 +592,7 @@ export function createCat(id) {
     const rear = 2 * c - 0.44; // the chest stays under the head, so a shorter body moves the rump forward
     body.position.set(0, lerp(0.95 * c - 0.88, -0.06, m), lerp(0.14, c - 0.44, m));
     body.rotation.x = lerp(1.2, 0, m);
-    body.rotation.y = steer * 0.08 * m + glanceSide * 0.3 * beam + sin(phase * 0.5) * 0.05 * m;
+    body.rotation.y = steer * 0.08 * m + sin(phase * 0.5) * 0.05 * m;
     body.rotation.z = sin(phase * 0.5 + 0.8) * 0.05 * m + wiggle * 0.1;
     body.scale.set(1 + breathe * 0.012 + j * 0.1, 1 + breathe * 0.02 - j * 0.1, 1);
 
@@ -605,7 +639,7 @@ export function createCat(id) {
       for (const w of acc.wings) {
         const s = w.userData.side;
         w.position.set(s * a * 0.6, lerp(-0.14, b * 0.8, m), lerp(0.42, 0.2, m));
-        w.rotation.set(lerp(1.15, 0.72, m), -s * lerp(0.15, 0.2, m), s * (lerp(0.45, 0.5, m) - 0.75 * peek * m + flap * 0.4 * (1 + flail) * (1 - 0.5 * peek)));
+        w.rotation.set(lerp(1.15, 0.72, m), -s * lerp(0.15, 0.2, m), s * (lerp(0.45, 0.5, m) + flap * 0.4 * (1 + flail)));
       }
     }
   }
@@ -613,14 +647,5 @@ export function createCat(id) {
   update(0, { t: 0, steerX: 0, pitch: 0, speed01: 0, tumble: 0, happy: 0, mode: 'pose' });
   m = -1; // the first real update snaps to its mode
 
-  // Turn round and beam at the player.
-  function lookBack() {
-    if (proud || tumble > 0) return;
-    if (glance <= 0) glanceSide = Math.random() < 0.5 ? -1 : 1;
-    glance = glanceLen = 1.9;
-    proud = true; straight = 0;
-    jiggleV += 5;
-  }
-
-  return { group, update, lookBack, dispose() { kit.dispose(); group.removeFromParent(); group.clear(); } };
+  return { group, update, dispose() { kit.dispose(); group.removeFromParent(); group.clear(); } };
 }

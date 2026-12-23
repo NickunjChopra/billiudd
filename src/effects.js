@@ -196,7 +196,8 @@ export function createEffects(scene) {
 
     // Trail: points are laid a fixed distance apart, so the ribbon is equally long at any speed or frame rate.
     clock = (clock + dt) % 600;
-    head.copy(pos).addScaledVector(fwd, -1.0);
+    // starts a little way behind the cat
+    head.copy(pos).addScaledVector(fwd, -2.9);
     let gap = head.distanceTo(history[1]);
     if (gap > 60) { for (const h of history) h.copy(head); gap = 0; }
     for (; gap > STEP; gap -= STEP) {
@@ -220,7 +221,7 @@ export function createEffects(scene) {
         tPos[j] = history[i].x - pos.x + right.x * m;
         tPos[j + 1] = history[i].y - pos.y + wave + m * s.bank * 0.5;
         tPos[j + 2] = history[i].z - pos.z + right.z * m;
-        tInfo[j] = side; tInfo[j + 1] = i ? laid - (i - 1) * STEP : laid + gap; tInfo[j + 2] = flying ? (1 - u) ** 1.3 : 0;
+        tInfo[j] = side; tInfo[j + 1] = i ? laid - (i - 1) * STEP : laid + gap; tInfo[j + 2] = flying ? (1 - u) ** 1.3 * Math.min(1, u * 9) : 0;
       }
     }
     tGeo.attributes.position.needsUpdate = true;

@@ -77,6 +77,12 @@ export function faceTexture(look) {
     oval(x + sx * 0.05, y + sy * 0.68, sx * 0.3, sy * 0.1, 'rgba(255,255,255,0.35)');
     // upper lid line and a tiny outer lash
     line(9, ink, () => g.ellipse(x, y, sx, sy, 0, Math.PI * 1.12, Math.PI * 1.88));
+    if (look.brow) { // stern: the cowl cuts across the top of the eye, lower towards the nose
+      g.beginPath();
+      g.moveTo(x + side * (sx + 14), y - sy * 0.85); g.lineTo(x - side * (sx + 12), y - sy * 0.12);
+      g.lineTo(x - side * (sx + 12), y - sy - 16); g.lineTo(x + side * (sx + 14), y - sy - 16);
+      g.closePath(); g.fillStyle = look.brow; g.fill();
+    }
     if (look.lash) line(8, ink, () => {
       g.moveTo(x + side * sx * 0.82, y - sy * 0.55);
       g.quadraticCurveTo(x + side * sx * 1.1, y - sy * 0.72, x + side * sx * 1.25, y - sy * 0.95);
