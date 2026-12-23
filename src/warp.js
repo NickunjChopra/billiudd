@@ -15,9 +15,9 @@ export function createWarp(renderer) {
         vec2 c = vec2(0.5, 0.54), d = vUv - c;
         // 0 in the middle, 1 in the corners, whatever the screen shape
         float r = length(d * vec2(aspect, 1.0)) / length(vec2(aspect, 1.0) * 0.5);
-        float edge = smoothstep(0.28, 1.05, r) * k;
+        float edge = smoothstep(0.24, 1.0, r) * k;
         // sampling nearer the middle stretches the picture outwards and never leaves the frame
-        float bend = 1.0 - 0.16 * edge, streak = 0.05 * edge;
+        float bend = 1.0 - 0.3 * edge, streak = 0.075 * edge;
         // shifting the samples per pixel melts them into one smooth streak instead of ghost copies
         float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
         vec3 sum = vec3(0.0);

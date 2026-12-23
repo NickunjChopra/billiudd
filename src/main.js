@@ -328,7 +328,7 @@ function boot() {
     else rig.orbit(dt, catRig.position);
     world.update(dt, camera, s.pos);
     // the lens starts bending a little above cruising speed
-    const rush = clamp((s.speed - 74) / 62, 0, 1);
+    const rush = clamp((s.speed - 72) / 55, 0, 1);
     warp.update(dt, flying ? Math.min(1, rush * (2 - rush) + s.boost * 0.2) : 0);
     effects.setVisible(flying);
     effects.update(dt, flight, camera, world, flying, renderer.domElement.height);
