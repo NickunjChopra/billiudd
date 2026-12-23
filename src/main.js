@@ -70,8 +70,8 @@ function boot() {
   let best = Number(store.get('billiudd.best')) || 0;
   let state = 'menu', t = 0, flightT = 0, happy = 0, topSpeed = 0, flights = 0, hintStep = -1;
   let biomeId = '', phase = '', bannerWait = 0, musicWait = 0, grazeWait = 0, meowWait = 0;
-  // Barrel roll after every golden ring: one turn around a point just above the cat. Looks only; steering is unaffected.
-  const ROLL = 0.95;
+  // Barrel roll after every golden ring: one full turn on the spot around the cat's own axis. Looks only; steering is unaffected.
+  const ROLL = 0.95, AXIS = 0.12;
   let rollT = 0, rollDir = 1;
   const catState = { t: 0, steerX: 0, pitch: 0, speed01: 0, tumble: 0, happy: 0, mode: 'pose' };
   const hud = { score: 0, speedKmh: 0, altitude: 0, fish: 0, combo: 0, comboT: 0, distanceKm: 0, boost01: 0 };
@@ -313,7 +313,8 @@ function boot() {
     rollT = flying && s.tumble === 0 ? Math.max(0, rollT - dt) : 0;
     const rp = 1 - rollT / ROLL, rollA = rollT > 0 ? rollDir * Math.PI * 2 * rp * rp * (3 - 2 * rp) : 0;
     catSpin.rotation.z += rollA;
-    catSpin.position.set(-Math.sin(rollA) * 1.3, (1 - Math.cos(rollA)) * 1.3, 0);
+    // the nose-to-tail axis runs slightly above the model's origin; pivot there so the cat turns on the spot
+    catSpin.position.set(Math.sin(rollA) * AXIS, (1 - Math.cos(rollA)) * AXIS, 0);
     happy = Math.max(0, happy - dt * 0.9);
     catState.t = t;
     catState.steerX = flying ? input.x : 0;
