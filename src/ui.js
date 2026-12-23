@@ -9,6 +9,8 @@ const I = {
   paw: svg('<g fill="currentColor"><ellipse cx="12" cy="16.500" rx="6" ry="4.800"/><circle cx="4.500" cy="11" r="2.500"/><circle cx="9" cy="6" r="2.700"/><circle cx="15" cy="6" r="2.700"/><circle cx="19.500" cy="11" r="2.500"/></g>'),
   pause: svg(line('M8.500 6v12M15.500 6v12', 4.5)),
   play: svg(solid('M8 5.500v13L18.500 12z')),
+  full: svg(line('M9 4.500H4.500V9M15 4.500h4.500V9M9 19.500H4.500V15M15 19.500h4.500V15')),
+  fullOff: svg(line('M4.500 9H9V4.500M19.500 9H15V4.500M4.500 15H9v4.500M19.500 15H15v4.500')),
   tilt: svg('<rect x="8" y="4" width="8.500" height="16" rx="2" transform="rotate(18 12 12)" fill="none" stroke="currentColor" stroke-width="2.500"/>' + line('M3 9q-1.500 4 1 7.500M21 15q1.500-4-1-7.500', 2.3)),
   soundOn: svg(speaker + line('M15.500 9q2.500 3 0 6M18.500 6.500q5 5.500 0 11', 2.5)),
   soundOff: svg(speaker + line('M15.500 9.500l5 5M20.500 9.500l-5 5', 2.5)),
@@ -24,7 +26,7 @@ const TAIL = 'M10 44C40 52 66 30 96 32S142 46 154 30C162 18 152 6 141 12';
 const fmt = (n) => Math.round(n || 0).toLocaleString('en-US');
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-export function createUI(root, { cats, initialCat, onStart, onSelect, onPause, onResume, onLand, onHome, onMute, getMuted, onSteer }) {
+export function createUI(root, { cats, initialCat, onStart, onSelect, onPause, onResume, onLand, onHome, onMute, getMuted, onSteer, onFullscreen }) {
   const coarse = matchMedia('(pointer: coarse)').matches;
   const logo = [...'Billi Udd'].map((c, i) => c === ' ' ? '<i class="gap"></i>'
     : `<span style="--i:${i};--a:${i - 4}">${i ? '' : I.ear}<b>${c}</b></span>`).join('');
@@ -59,6 +61,7 @@ export function createUI(root, { cats, initialCat, onStart, onSelect, onPause, o
     <div class="topright">
       ${btn('mute', 'Mute sound', '', 'round mute')}
       ${btn('pause', 'Pause', I.pause, 'round')}
+      ${document.fullscreenEnabled ? btn('full', 'Full screen', I.full, 'round full') : ''}
     </div>
     <div class="speed">
       <svg viewBox="0 0 166 56" aria-hidden="true">
@@ -144,6 +147,7 @@ export function createUI(root, { cats, initialCat, onStart, onSelect, onPause, o
     land: () => onLand?.(),
     home: () => onHome?.(),
     steer: () => onSteer?.(),
+    full: () => onFullscreen?.(),
     mute: () => { onMute?.(!getMuted?.()); renderMute(); },
   };
   root.addEventListener('click', (e) => {
@@ -195,6 +199,10 @@ export function createUI(root, { cats, initialCat, onStart, onSelect, onPause, o
     // tilting: which steering is on; note: replaces the label for a moment
     setSteer(tilting, note) {
       for (const b of root.querySelectorAll('.steer')) b.innerHTML = `${I.tilt}<span>${note ?? `Steering: ${tilting ? 'Tilt' : 'Touch'}`}</span>`;
+    },
+    setFullscreen(on) {
+      const b = $('.full');
+      if (b) { b.innerHTML = on ? I.fullOff : I.full; b.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen'); }
     },
     setBest(n) { el.best.textContent = fmt(n); },
     hud({ score, fish, speedKmh, altitude, combo, comboT, boost01 }) {

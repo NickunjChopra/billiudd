@@ -20,25 +20,25 @@ const unit = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
 
 const LOOKS = {
   laddu: {
-    head: [0.73, 0.6, 0.6], body: [0.5, 0.45, 0.6], cheek: 0.11, tuft: 0,
+    head: [0.73, 0.6, 0.6], body: [0.57, 0.51, 0.52], cheek: 0.11, tuft: 0,
     ear: { w: 0.27, h: 0.44, x: 0.66, tilt: 0.42, round: 0.55 },
-    leg: { front: 0.5, hind: 0.42, r: 0.15 },
+    leg: { front: 0.42, hind: 0.35, r: 0.165 },
     tail: { len: 0.95, r: 0.145 },
     face: { eyeX: 0.4, eyeY: -0.045, eyeRx: 0.178, eyeRy: 0.218, iris: ['#2b1612', '#8a4a14', '#f2b23c'], ink: '#4a2a22', lid: '#4a2a22', blush: 'rgba(250,105,100,0.55)' },
     whisker: 0x6a4030,
   },
   jamun: {
-    head: [0.65, 0.575, 0.56], body: [0.37, 0.36, 0.66], cheek: 0.05, tuft: 0,
+    head: [0.65, 0.575, 0.56], body: [0.46, 0.43, 0.55], cheek: 0.05, tuft: 0,
     ear: { w: 0.26, h: 0.56, x: 0.6, tilt: 0.34, round: 0.3 },
-    leg: { front: 0.6, hind: 0.52, r: 0.12 },
+    leg: { front: 0.47, hind: 0.41, r: 0.14 },
     tail: { len: 1.25, r: 0.095 },
     face: { eyeX: 0.41, eyeY: -0.03, eyeRx: 0.182, eyeRy: 0.208, iris: ['#2c5a20', '#7fbf2c', '#f4f26a'], rim: '#cfe0a0', ink: '#3a2628', lid: '#d8e6b0', blush: 'rgba(255,110,150,0.5)' },
     whisker: 0xf4f1ea,
   },
   barfi: {
-    head: [0.67, 0.59, 0.58], body: [0.45, 0.42, 0.56], cheek: 0.1, tuft: 1,
+    head: [0.67, 0.59, 0.58], body: [0.52, 0.48, 0.5], cheek: 0.1, tuft: 1,
     ear: { w: 0.26, h: 0.42, x: 0.62, tilt: 0.45, round: 0.45 },
-    leg: { front: 0.5, hind: 0.44, r: 0.135 },
+    leg: { front: 0.43, hind: 0.36, r: 0.152 },
     tail: { len: 1.05, r: 0.22 },
     face: { eyeX: 0.4, eyeY: -0.045, eyeRx: 0.178, eyeRy: 0.222, iris: ['#1b2450', '#3567b8', '#8fe0f0'], lash: true, ink: '#4a2a22', lid: '#4a2a22', blush: 'rgba(255,100,135,0.52)' },
     whisker: 0x8a5a48,
@@ -142,8 +142,10 @@ function headShape(look) {
 
 function bodyShape([a, b, c]) {
   return (d, out) => {
-    const k = 1 + 0.08 * d.z - 0.04 * d.z * d.z; // pear: rounder rump, narrower chest
-    return out.set(d.x * a * k, d.y * b * k, d.z * c);
+    // pear: narrow chest, big round rump with two soft cheeks
+    const k = 0.93 + 0.36 * smooth(-0.35, 0.5, d.z);
+    const cheek = d.z > 0 ? 0.13 * exp(-(((abs(d.x) - 0.5) / 0.34) ** 2 + ((d.y + 0.12) / 0.5) ** 2 + ((d.z - 0.8) / 0.4) ** 2)) : 0;
+    return out.set(d.x * a * (k + cheek), d.y * b * (k + cheek * 0.5), d.z * c * (1 + cheek));
   };
 }
 
@@ -441,6 +443,7 @@ export function createCat(id) {
   // ----- animation state -----
   let m = -1; // 0 pose .. 1 fly
   let clock = 0, straight = 0, glance = 0, glanceSide = 1, blinkIn = 2.2, blink = 0, phase = 0, wag = 0;
+  let jiggle = 0, jiggleV = 0, wasHappy = 0, wasTumble = 0, wasPitch = 0; // squash spring
   let peek = 0, steer = 0, happy = 0, tumble = 0, speed = 0, expr = EXPR.open;
   const tailBase = new THREE.Vector3();
   let st = null;
@@ -462,7 +465,7 @@ export function createCat(id) {
     const w = a * (0.64 + 0.8 * v);
     const x = u * w;
     // fly: drapes over the back and lifts off behind
-    const fy = b * 1.02 - 0.05 - u * u * (0.2 - 0.14 * v) + 0.14 * sin(v * 2.6) + v * 0.02 + f - 0.14 * peek * sin(v * 3);
+    const fy = b * 1.02 - u * u * (0.2 - 0.14 * v) + 0.14 * sin(v * 2.6) + v * 0.02 + f - 0.14 * peek * sin(v * 3);
     const fz = -0.04 + v * 1.1;
     // pose: hangs from the shoulders behind the sitting cat
     const py = 0.02 - v * 0.76 + f * 0.3;
@@ -490,12 +493,24 @@ export function createCat(id) {
     const target = state.mode === 'pose' ? 0 : 1;
     m = m < 0 ? target : m + (target - m) * min(1, dt * 5);
     const k = min(1, dt * 8);
-    steer += ((state.steerX || 0) - steer) * k;
+    const steerStep = ((state.steerX || 0) - steer) * k;
+    steer += steerStep;
     speed += ((state.speed01 || 0) - speed) * k;
     happy = state.happy || 0;
     tumble = state.tumble || 0;
     const pitch = state.pitch || 0;
     clock += dt;
+
+    // Squishy: turns, dives, rings and bumps set the belly wobbling.
+    if (happy > wasHappy + 0.3) jiggleV += 7;
+    if (tumble > wasTumble + 0.3) jiggleV += 13;
+    jiggleV += (abs(steerStep) * 5 + abs(pitch - wasPitch) * 9) * m;
+    wasHappy = happy; wasTumble = tumble; wasPitch = pitch;
+    for (let i = 0; i < 4; i++) { // small steps keep the spring stable at low frame rates
+      jiggleV += (-190 * jiggle - 5.5 * jiggleV) * dt / 4;
+      jiggle += jiggleV * dt / 4;
+    }
+    const j = max(-0.7, min(0.7, jiggle));
     phase += dt * (5 + 7 * speed);
     wag += dt * lerp(2.4, 4 + 5 * speed, m);
 
@@ -520,9 +535,10 @@ export function createCat(id) {
 
     rig.position.y = breathe * 0.035;
     rig.rotation.z = wiggle * 0.12;
+    rig.scale.set(1 + j * 0.14, 1 - j * 0.16, 1 + j * 0.05);
 
     // head
-    head.position.set(-glanceSide * 0.22 * g, lerp(0.57, 0.23, m) + breathe * 0.012 + 0.3 * g, lerp(-0.08, -0.57, m) + 0.1 * g);
+    head.position.set(-glanceSide * 0.22 * g, lerp(0.51, 0.23, m) + breathe * 0.012 + 0.3 * g, lerp(-0.08, -0.57, m) + 0.1 * g);
     head.rotation.y = -steer * 0.34 * (1 - g) + glanceSide * 2.8 * g;
     head.rotation.x = lerp(-0.02, pitch * 0.2, m) + 0.2 * g + happy * 0.06;
     head.rotation.z = -steer * 0.14 + wiggle * 0.14 + glanceSide * 0.12 * g + sin(clock * 19) * tumble * 0.3 + sin(t * 0.7) * 0.05 * (1 - m);
@@ -534,22 +550,24 @@ export function createCat(id) {
       e.rotation.x = 0.06 + 0.42 * speed * m * (1 - g) + 0.3 * flail - 0.08 * happy;
     }
 
-    body.position.set(0, lerp(-0.32, -0.06, m), lerp(0.14, 0.16, m));
+    const [a, b, c] = look.body;
+    const rear = 2 * c - 0.44; // the chest stays under the head, so a shorter body moves the rump forward
+    body.position.set(0, lerp(0.95 * c - 0.88, -0.06, m), lerp(0.14, c - 0.44, m));
     body.rotation.x = lerp(1.2, 0, m);
-    body.rotation.y = steer * 0.08 * m;
-    body.scale.set(1 + breathe * 0.012, 1 + breathe * 0.02, 1);
+    body.rotation.y = steer * 0.08 * m + sin(phase * 0.5) * 0.05 * m;
+    body.rotation.z = sin(phase * 0.5 + 0.8) * 0.05 * m + wiggle * 0.1;
+    body.scale.set(1 + breathe * 0.012 + j * 0.1, 1 + breathe * 0.02 - j * 0.1, 1);
 
     for (const leg of legs) {
       const { front, side } = leg.userData;
       const paddle = sin(phase + (front ? 0 : 2.2) + (side > 0 ? PI : 0));
       let px, py, pz, rx, rz;
-      const a = look.body[0];
       if (front) {
         px = side * lerp(a * 0.42, a * 0.82, m); py = lerp(-0.86 + look.leg.front, -0.2, m); pz = lerp(-0.29, -0.3, m);
         rx = lerp(0.04, 1.42 + pitch * 0.2, m) + paddle * 0.1 * m;
         rz = side * lerp(0.02, 0.62, m);
       } else {
-        px = side * lerp(a * 0.95, a * 0.62, m); py = lerp(-0.68, -0.14, m); pz = lerp(-0.02, 0.6, m);
+        px = side * lerp(a * 0.95, a * 0.74, m); py = lerp(-0.68, -0.14, m); pz = lerp(-0.02, rear - 0.14, m);
         rx = lerp(1.5, -1.42 + pitch * 0.2, m) + paddle * 0.12 * m;
         rz = side * lerp(0.36, 0.22, m);
       }
@@ -562,10 +580,9 @@ export function createCat(id) {
       leg.rotation.set(rx, 0, rz);
     }
 
-    tailBase.set(0, lerp(-0.6, -0.02, m), lerp(0.36, 0.64, m));
+    tailBase.set(0, lerp(-0.6, 0.12, m), lerp(0.4, rear - 0.12, m));
     tailGeo.userData.update(tailBase, look.tail.len, tailChain);
 
-    const [a, b] = look.body;
     if (acc.neck) {
       acc.neck.position.set(0, lerp(-0.1, -0.035, m), lerp(0.07, -0.08, m));
       acc.neck.rotation.x = lerp(PI / 2 - 0.12, 0.1, m);

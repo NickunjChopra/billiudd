@@ -5,6 +5,7 @@ const STEP = 60 / 88 / 2; // eighth note
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21]; // major pentatonic, semitones from C
 const CHORDS = [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]]; // C Am F G
 const hz = (semi, base = 261.63) => base * 2 ** (semi / 12);
+const MEOW_DRIVE = Float32Array.from({ length: 513 }, (_, i) => Math.tanh((i / 256 - 1) * 2.2));
 const clamp01 = (v) => Math.max(0, Math.min(1, v || 0));
 
 export function createAudio() {
@@ -176,29 +177,62 @@ export function createAudio() {
     bump() { tone('sine', 170, 55, 0.25, 0.5); hit('lowpass', 900, 200, 0.18, 0.3); },
     splash() { hit('bandpass', 2600, 500, 0.55, 0.45, 0.02, 0.8); hit('highpass', 3000, 6000, 0.3, 0.12, 0.05); },
     click() { tone('triangle', 900, 560, 0.06, 0.2); },
+    // A cat's voice: two rough "vocal cords" plus breath, driven into a mouth that opens and closes ("m-ea-ow").
     meow(kind = 'happy', pitchMul = 1) {
-      // [start, peak, end Hz, seconds, position of the peak]
-      const [a, b, c, dur, at] = { happy: [560, 860, 640, 0.36, 0.45], ouch: [820, 960, 380, 0.3, 0.18], hello: [470, 740, 440, 0.55, 0.35] }[kind] ?? [520, 760, 480, 0.45, 0.4];
-      const p = pitchMul || 1;
+      // [start, peak, end Hz, seconds, position of the peak, rasp 0..1]
+      const [a, b, c, len, at, rasp] = { happy: [480, 760, 540, 0.46, 0.4, 0.35], ouch: [720, 900, 330, 0.42, 0.16, 0.9], hello: [400, 660, 370, 0.68, 0.36, 0.45] }[kind] ?? [450, 700, 420, 0.5, 0.4, 0.5];
+      const vary = () => 0.94 + Math.random() * 0.12; // no two meows alike
+      const p = (pitchMul || 1) * vary(), dur = len * vary();
+      const size = Math.sqrt(p); // a smaller cat has a smaller mouth, but less so than its pitch
       play(dur, (k, t) => {
         const peak = t + dur * at, end = t + dur;
-        const o = k.osc('sawtooth', a * p);
-        o.frequency.exponentialRampToValueAtTime(b * p, peak);
-        o.frequency.exponentialRampToValueAtTime(c * p, end);
-        const vib = k.osc('sine', 7), depth = k.n(gain(12 * p));
-        vib.connect(depth); depth.connect(o.frequency);
+        const glide = (param, x, y, z) => {
+          param.setValueAtTime(x, t);
+          param.exponentialRampToValueAtTime(y, peak);
+          param.exponentialRampToValueAtTime(z, end);
+        };
+        // slow random drift makes the pitch waver, faster random drift makes the level crackle
+        const drift = k.filter('lowpass', 30), wobble = k.n(gain(1500)), crackle = k.filter('bandpass', 75, 0.8), rough = k.n(gain(6 * rasp));
+        const air = k.noise();
+        air.connect(drift); drift.connect(wobble);
+        air.connect(crackle); crackle.connect(rough);
+
+        const drive = k.n(ctx.createWaveShaper());
+        drive.curve = MEOW_DRIVE;
+        const cords = k.n(gain(0.8));
+        rough.connect(cords.gain);
+        for (const [type, ratio, cents, level] of [['sawtooth', 1, 0, 0.5], ['sawtooth', 1, 17, 0.35], ['square', 0.5, -8, 0.22 * rasp]]) {
+          const o = k.osc(type, a * p * ratio), g = k.n(gain(level));
+          o.detune.value = cents;
+          glide(o.frequency, a * p * ratio, b * p * ratio, c * p * ratio);
+          wobble.connect(o.detune);
+          o.connect(g); g.connect(cords);
+        }
+        cords.connect(drive);
+
+        // breath: audible at the start and in the trailing "ow"
+        const breath = k.n(gain(0));
+        breath.gain.setValueAtTime(0.3, t);
+        breath.gain.linearRampToValueAtTime(0.1 + 0.12 * rasp, peak);
+        breath.gain.linearRampToValueAtTime(0.32, end);
+        air.connect(breath);
+
+        const mouth = k.filter('lowpass', 900, 0.5);
+        glide(mouth.frequency, 900, 7500, 1500);
         const out = k.n(gain(0));
         out.gain.setValueAtTime(0, t);
-        out.gain.linearRampToValueAtTime(0.55, t + 0.05);
-        out.gain.setValueAtTime(0.55, t + dur * 0.6);
+        out.gain.linearRampToValueAtTime(0.24, t + 0.045);
+        out.gain.setValueAtTime(0.24, t + dur * 0.55);
+        out.gain.exponentialRampToValueAtTime(0.01, end - 0.01);
         out.gain.linearRampToValueAtTime(0, end);
-        out.connect(sfx);
-        // two moving formants: closed "m", open "e-a", rounded "ow"
-        for (const [f0, f1, f2, q, level] of [[450, 1150, 650, 4, 1], [2300, 1900, 1000, 6, 0.7]]) {
-          const f = k.filter('bandpass', f0 * p, q), g = k.n(gain(level));
-          f.frequency.exponentialRampToValueAtTime(f1 * p, peak);
-          f.frequency.exponentialRampToValueAtTime(f2 * p, end);
-          o.connect(f); f.connect(g); g.connect(out);
+        mouth.connect(out); out.connect(sfx);
+        const body = k.n(gain(0.16)); // unfiltered voice, fills in between the formants
+        drive.connect(body); body.connect(mouth);
+        // broad resonances, so many overtones get through instead of a single clean one
+        for (const [f0, f1, f2, q, level] of [[600, 1250, 700, 1.6, 0.8], [1500, 2300, 1200, 2.4, 0.75], [3300, 3900, 2900, 3, 0.55], [5600, 6200, 5000, 3, 0.3]]) {
+          const f = k.filter('bandpass', f0 * size, q), g = k.n(gain(level));
+          glide(f.frequency, f0 * size, f1 * size, f2 * size);
+          drive.connect(f); breath.connect(f); f.connect(g); g.connect(mouth);
         }
       });
     },

@@ -87,6 +87,19 @@ function boot() {
     onMute(b) { audio.unlock(); audio.setMuted(b); },
     getMuted: () => audio.muted,
     onSteer: () => { audio.unlock(); audio.click(); setTilt(!input.tilt.on); },
+    onFullscreen() { audio.click(); fullscreen(!document.fullscreenElement); },
+  });
+  // Phones go full screen on take-off, unless the player left it on purpose. iPhones do not support it.
+  let wantFull = matchMedia('(pointer: coarse)').matches;
+  function fullscreen(on) {
+    if (!document.fullscreenEnabled || on === !!document.fullscreenElement) return;
+    const p = on ? document.documentElement.requestFullscreen({ navigationUI: 'hide' }) : document.exitFullscreen();
+    p?.catch?.(() => {});
+  }
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    if (!document.hidden) wantFull = on;
+    ui.setFullscreen(on);
   });
   let steerNote = 0;
   async function setTilt(on) {
@@ -129,6 +142,7 @@ function boot() {
 
   function start(id) {
     audio.unlock();
+    if (wantFull) fullscreen(true); // must run inside the tap
     if (id && id !== catId) setCat(id);
     // From the menu the cat takes off where it hovers; "Fly again" continues from where it landed.
     const s = flight.state;

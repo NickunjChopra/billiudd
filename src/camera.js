@@ -47,7 +47,7 @@ export function createCameraRig(world) {
     roll = damp(roll, s.bank * 0.22, 4.4, dt);
     const speed01 = clamp((s.speed - 55) / 100, 0, 1);
     fov = damp(fov, (portrait() ? 76 : 62) + speed01 * (portrait() ? 14 : 20), 2.2, dt);
-    const dist = portrait() ? 13.5 : 8.5;
+    const dist = portrait() ? 12.4 : 7.8;
     now.az = yaw;
     now.dist = dist * Math.cos(pitch * 0.6);
     now.up = dist * 0.3 - Math.sin(pitch * 0.7) * dist * 0.85;

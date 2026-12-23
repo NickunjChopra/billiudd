@@ -15,4 +15,4 @@ Cats are in `src/cats.js`, flight feel in `src/flight.js`, terrain and colours i
 
 **Options in the address:** `?q=low|med|high` fixes the graphics quality, `?debug` shows the frame rate, `?seed=123` picks a world.
 
-**Tests:** `npm test`. Individually: `node --test test/flight.mjs test/pickups.mjs test/tilt.mjs`, `node test/world.mjs`, and `node test/controls.mjs` / `node test/tilt-browser.mjs` (need Playwright Chromium).
+**Tests:** `npm test`. Individually: `node --test test/flight.mjs test/pickups.mjs test/tilt.mjs`, `node test/world.mjs`, and `node test/controls.mjs` / `node test/tilt-browser.mjs` / `node test/fullscreen.mjs` (need Playwright Chromium).
