@@ -6,7 +6,7 @@ A free 3D flying cat game that runs in the browser, on phones and computers.
 
 `npm install && npm run build` makes `dist/index.html`: the whole game in one file that also works offline.
 
-**Deploys:** every push to `main` is tested, built and published by GitHub Actions (`.github/workflows/deploy.yml`). `npm run deploy` publishes from your computer instead, using the keys in `.env`.
+**Deploys:** Cloudflare Pages (project `billi-udd`) watches this repo. Every push to `main` runs `npm test && npm run build` and publishes `dist` if both pass.
 
 **Controls:** touch: press and drag anywhere, or tap "Steering" on the menu for tilt (needs an https link). Computer: move the mouse, or use WASD (A/D also switch cats on the menu). Esc or P pauses.
 

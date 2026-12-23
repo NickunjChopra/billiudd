@@ -7,7 +7,6 @@
   "scripts": {
     "build": "node build.mjs",
     "dev": "node build.mjs --serve",
-    "deploy": "node deploy.mjs",
     "test": "node --test test/flight.mjs test/pickups.mjs test/tilt.mjs && node test/world.mjs"
   },
   "dependencies": {
