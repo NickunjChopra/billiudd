@@ -70,7 +70,7 @@ function boot() {
   let best = Number(store.get('billiudd.best')) || 0;
   let state = 'menu', t = 0, flightT = 0, happy = 0, topSpeed = 0, flights = 0, hintStep = -1;
   let biomeId = '', phase = '', bannerWait = 0, musicWait = 0, grazeWait = 0, meowWait = 0;
-  // Barrel roll after some golden rings: one turn around a point just above the cat. Looks only; steering is unaffected.
+  // Barrel roll after every golden ring: one turn around a point just above the cat. Looks only; steering is unaffected.
   const ROLL = 0.95;
   let rollT = 0, rollDir = 1;
   const catState = { t: 0, steerX: 0, pitch: 0, speed01: 0, tumble: 0, happy: 0, mode: 'pose' };
@@ -259,7 +259,7 @@ function boot() {
         audio.ring(score.combo);
         if (e.golden) {
           audio.boost();
-          if (rollT <= 0 && Math.random() < 0.5) { rollT = ROLL; rollDir = input.x < -0.1 ? 1 : input.x > 0.1 ? -1 : Math.random() < 0.5 ? 1 : -1; }
+          if (rollT <= 0) { rollT = ROLL; rollDir = input.x < -0.1 ? 1 : input.x > 0.1 ? -1 : Math.random() < 0.5 ? 1 : -1; }
         }
         if (meowWait <= 0 && (e.golden || Math.random() < 0.3)) { audio.meow('happy', pitchOf(catId)); meowWait = 5; }
         effects.burst(s.pos, s.fwd, s.speed, e.golden, true);
