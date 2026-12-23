@@ -1,0 +1,16 @@
+import { chromium } from 'playwright-core'; import { homedir } from 'node:os'; import http from 'node:http'; import {readFileSync} from 'node:fs';
+const srv=http.createServer((q,r)=>{r.setHeader('content-type','text/html');r.end(readFileSync('dist/index.html'))}).listen(5299);
+const b=await chromium.launch({executablePath:homedir()+'/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const c=await b.newContext({viewport:{width:412,height:915},isMobile:true,hasTouch:true});const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto('http://localhost:5299/?q=low&seed=5');await p.waitForTimeout(1500);
+const cdp=await c.newCDPSession(p);const O=(beta,gamma)=>cdp.send('DeviceOrientation.setDeviceOrientationOverride',{alpha:0,beta,gamma});
+const lab=()=>p.locator('.menu .steer').innerText();const st=()=>p.evaluate(()=>[__billi.state,+__billi.input.x.toFixed(2),+__billi.input.y.toFixed(2),+__billi.flight.state.yaw.toFixed(2)]);
+console.log('before',await lab());await p.locator('.menu .steer').tap();await p.waitForTimeout(2000);console.log('no sensor:',await lab());
+await O(50,0);await p.waitForTimeout(3000);await p.locator('.menu .steer').tap();await p.waitForTimeout(700);console.log('sensor:',await lab());await p.screenshot({path:'.tmp/tm.png'});
+await p.locator('button.fly').tap();await p.waitForTimeout(700);console.log('level',await st());
+await O(50,20);await p.waitForTimeout(900);console.log('right',await st());await p.screenshot({path:'.tmp/tr.png'});
+await O(66,0);await p.waitForTimeout(900);console.log('back',await st());
+await O(35,-20);await p.waitForTimeout(900);console.log('left+away',await st());
+await p.locator('.topright [data-act=pause]').tap();await p.waitForTimeout(400);await p.screenshot({path:'.tmp/tp.png'});
+await p.locator('[data-act=resume]').tap();await p.waitForTimeout(700);console.log('recentred',await st());
+await b.close();srv.close();

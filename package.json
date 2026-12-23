@@ -1,0 +1,21 @@
+{
+  "name": "billi-udd",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Billi Udd - a free in-browser 3D flying cat game",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --serve",
+    "deploy": "node deploy.mjs",
+    "test": "node --test test/flight.mjs test/pickups.mjs test/tilt.mjs && node test/world.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@fontsource/baloo-2": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1"
+  }
+}
