@@ -1,5 +1,6 @@
 // Touch drag, mouse offset, keyboard and phone tilt, merged into one smoothed stick. x: right, y: climb.
 import { createTilt } from './tilt.js';
+import { STICK, stickCurve } from './stick.js';
 
 const clamp = (v) => (v < -1 ? -1 : v > 1 ? 1 : v);
 const KEYS = {
@@ -9,6 +10,7 @@ const KEYS = {
 export function createInput(canvas) {
   const held = new Set();
   const tilt = createTilt();
+  const push = { x: 0, y: 0 };
   let mode = 'none', id = null, x0 = 0, y0 = 0, tx = 0, ty = 0, enabled = false;
 
   const api = {
@@ -39,9 +41,9 @@ export function createInput(canvas) {
   }
 
   function touchMove(e) {
-    const rad = Math.min(innerWidth, innerHeight) * 0.18;
-    tx = clamp((e.clientX - x0) / rad);
-    ty = clamp((y0 - e.clientY) / rad);
+    const rad = Math.min(innerWidth, innerHeight) * STICK.REACH;
+    stickCurve((e.clientX - x0) / rad, (y0 - e.clientY) / rad, push);
+    tx = push.x; ty = push.y;
     api.onStick?.(x0, y0, e.clientX, e.clientY);
   }
 

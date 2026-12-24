@@ -122,7 +122,7 @@ export function createAudio() -> {
   AudioContext is missing. Cap simultaneous voices, disconnect finished nodes.
 
 ### `src/main.js`, `src/flight.js`, `src/pickups.js`, `src/effects.js`, `src/input.js` (owner: GAME)
-- `input.js`: `createInput(canvas) -> { x, y, update(dt), onStick, enabled }`, smoothed. Touch: press anywhere, displacement from the press point / (18% of min screen side), clamped;
+- `input.js`: `createInput(canvas) -> { x, y, update(dt), onStick, enabled }`, smoothed. Touch: press anywhere, displacement from the press point / (24% of min screen side), through the radial curve in `stick.js` (14% dead zone, gentle until a full push);
   release returns to neutral. Drag up = climb. Mouse: cursor offset from the screen centre with a dead zone, neutral when it leaves the window. Keyboard: arrows/WASD, takes over until the mouse next moves.
   Clears on blur.
 - `flight.js`: pure logic, no DOM. Speed 38..170 m/s, cruise 70. Steering: yaw rate up to ~1.15 rad/s, pitch target up to about +/-0.85 rad, returns to level when released, everything smoothed.
@@ -134,9 +134,9 @@ export function createAudio() -> {
   and never intersecting terrain; every so often a golden ring (double, big boost). Fish (cute, chunky, golden, spinning) in arcs between the rings and low over water, with a small magnet effect. If the cat leaves the
   course, a new one appears ahead. Pool everything; use instancing where useful. A soft edge arrow is not needed.
 - Scoring: ring 100 x combo, golden 250 x combo, fish 25 x combo, skimming ticks, 1 point per 10 m. Combo +1 per ring to x8, 9 s to the next ring.
-- `effects.js`: speed lines (instanced, stronger with speed and when low), soft trail ribbon from the tail, sparkle bursts on pickups, dust/leaves/snow puffs near the ground by biome, splash and wake when skimming water, blob shadow
+- `effects.js`: speed lines (72 instanced streaks at the screen edges, longer, thicker and brighter with speed, stronger when low and boosting), soft trail ribbon from the tail, sparkle bursts on pickups, dust/leaves/snow puffs near the ground by biome, splash and wake when skimming water, blob shadow
   on the surface under the cat.
-- Camera: spring chase, about 9 m behind and 3 m above, lags in turns, slight roll with bank, FOV 62 -> 82 with speed (use a wider vertical FOV in portrait so the sides remain visible), never under the terrain, small shake on bumps.
+- Camera: spring chase, about 9 m behind and 3 m above, scaled 0.78 (slow) to 1.45 (top speed) so the cat pulls away as it speeds up, lags in turns, slight roll with bank, FOV 62 -> 82 with speed (use a wider vertical FOV in portrait so the sides remain visible), never under the terrain, small shake on bumps.
   The cat sits around 60-65% down the screen, about 15-20% of the screen width in portrait.
 - `main.js`: states menu/play/pause/summary. In the menu the chosen cat hovers in `pose` mode facing the camera above the meadow with a slow orbit sway. Smooth camera transition into flight. Hints for the first seconds of the
   first flight. Biome and time-of-day banners, no more often than every 12 s. Auto-pause when the tab is hidden. Resize and orientation handling. dt clamped to 1/20.

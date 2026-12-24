@@ -1,4 +1,5 @@
 import './style.css';
+import { STICK } from './stick.js';
 
 const svg = (body, vb = '0 0 24 24') => `<svg viewBox="${vb}" aria-hidden="true" focusable="false">${body}</svg>`;
 const line = (d, w = 3) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -248,7 +249,7 @@ export function createUI(root, { cats, initialCat, onStart, onSelect, onPause, o
       el.hint.textContent = text ?? '';
     },
     stick(x0, y0, x, y) {
-      const r = Math.min(innerWidth, innerHeight) * 0.18;
+      const r = Math.min(innerWidth, innerHeight) * STICK.REACH;
       const k = Math.min(1, r / (Math.hypot(x - x0, y - y0) || 1));
       el.stick.hidden = false;
       el.stick.style.width = el.stick.style.height = `${r * 2}px`;

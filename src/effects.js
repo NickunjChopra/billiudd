@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const MAXP = 320, LINES = 46, TRAIL = 14, STEP = 0.75;
+const MAXP = 320, LINES = 72, TRAIL = 14, STEP = 0.75;
 const PUFFS = {
   meadow: [0x9ed36a, 0xffe14d], lakes: [0xbfe6a0, 0xffb3d1], autumn: [0xf2792b, 0xd9452f],
   desert: [0xf0c98a, 0xdca266], snow: [0xffffff, 0xdcebff],
@@ -65,7 +65,7 @@ export function createEffects(scene) {
   lines.frustumCulled = false;
   lines.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   scene.add(lines);
-  const streaks = Array.from({ length: LINES }, (_, i) => ({ a: (i / LINES) * Math.PI * 2 * 7.3, f: 0.66 + Math.random() * 0.42, d: Math.random() * 30 + 4 }));
+  const streaks = Array.from({ length: LINES }, (_, i) => ({ a: (i / LINES) * Math.PI * 2 * 7.3, f: 0.66 + Math.random() * 0.42, d: Math.random() * 24 + 4, w: 0.6 + Math.random() * 0.9 }));
   const dummy = new THREE.Object3D();
 
   // Trail: a waving rainbow ribbon with glitter that stays where it was laid
@@ -173,21 +173,23 @@ export function createEffects(scene) {
     pMat.uniforms.scale.value = viewHeight / (2 * Math.tan((camera.fov * Math.PI) / 360));
 
     // Speed lines
-    const strength = flying ? clamp((s.speed - 78) / 70, 0, 1) + s.skim01 * 0.45 + s.boost * 0.4 : 0;
-    lineMat.opacity += (Math.min(0.62, strength * 0.62) - lineMat.opacity) * (1 - Math.exp(-dt * 4));
+    const strength = flying ? clamp((s.speed - 72) / 60, 0, 1) + s.skim01 * 0.5 + s.boost * 0.5 : 0;
+    lineMat.opacity += (Math.min(0.95, strength * 0.95) - lineMat.opacity) * (1 - Math.exp(-dt * 4));
     lines.visible = flying && lineMat.opacity > 0.01;
     if (lines.visible) {
       lines.position.copy(camera.position);
       lines.quaternion.copy(camera.quaternion);
       const tv = Math.tan((camera.fov * Math.PI) / 360), th = tv * camera.aspect;
+      const thick = 0.03 + 0.045 * speed01, long = 1.2 + 6.5 * speed01;
       for (let i = 0; i < LINES; i++) {
         const l = streaks[i];
-        l.d -= s.speed * 0.45 * dt;
-        if (l.d < 4) l.d += 30;
+        l.d -= s.speed * 0.6 * dt;
+        // wrap only once the far end has left the screen
+        if (l.d + long / 2 < 6) l.d += 24;
         const x = Math.cos(l.a) * l.f * th, y = Math.sin(l.a) * l.f * tv;
         // Fixed offset at a mid depth, so each streak travels straight past the lens.
         dummy.position.set(x * 14, y * 14, -l.d);
-        dummy.scale.set(0.025, 0.025, 0.8 + speed01 * 3.5);
+        dummy.scale.set(thick * l.w, thick * l.w, long);
         dummy.updateMatrix();
         lines.setMatrixAt(i, dummy.matrix);
       }

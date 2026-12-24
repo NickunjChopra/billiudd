@@ -186,3 +186,55 @@ export function tailTube(segs, sides, colorAt, radiusAt) {
   };
   return g;
 }
+
+// Flat glowing disc facing -Z: white core, cyan ring, segmented rim. For unlit materials.
+export function glowDisc(R, segments = 6) {
+  const pos = [], col = [], c = new THREE.Color(), steps = segments * 4;
+  const band = (r0, r1, colorAt) => {
+    for (let j = 0; j < steps; j++) {
+      const a = (j / steps) * Math.PI * 2, b = ((j + 1) / steps) * Math.PI * 2;
+      c.set(colorAt(j));
+      for (const [r, t] of [[r0, a], [r1, b], [r1, a], [r0, a], [r0, b], [r1, b]]) {
+        pos.push(Math.cos(t) * r * R, Math.sin(t) * r * R, 0);
+        col.push(c.r, c.g, c.b);
+      }
+    }
+  };
+  band(0, 0.46, () => 0xffffff);
+  band(0.46, 0.6, () => 0x36c6ee);
+  band(0.6, 0.94, (j) => (j % 4 === 0 ? 0x1f6f92 : 0xbff4ff));
+  band(0.94, 1.04, () => 0x36c6ee);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+
+// Jet flame of unit length along -Y with vertex alpha: orange sheath, then a white-cyan core drawn over it.
+export function flameGeometry(R, seg = 12) {
+  const pos = [], col = [], idx = [], c = new THREE.Color();
+  const cone = (rows) => { // rows: [y, radius, colour, alpha]
+    const base = pos.length / 3;
+    for (const [y, r, color, a] of rows) {
+      c.set(color);
+      for (let j = 0; j <= seg; j++) {
+        const t = (j / seg) * Math.PI * 2;
+        pos.push(Math.cos(t) * r * R, -y, Math.sin(t) * r * R);
+        col.push(c.r, c.g, c.b, a);
+      }
+    }
+    for (let i = 0; i < rows.length - 1; i++) {
+      for (let j = 0; j < seg; j++) {
+        const q = base + i * (seg + 1) + j;
+        idx.push(q, q + 1, q + seg + 1, q + 1, q + seg + 2, q + seg + 1);
+      }
+    }
+  };
+  cone([[0, 0.75, 0xffd34d, 0.95], [0.22, 1.05, 0xff9a1f, 0.85], [0.65, 0.6, 0xff6a14, 0.55], [1, 0.02, 0xff4a10, 0]]);
+  cone([[0, 0.55, 0xffffff, 1], [0.2, 0.62, 0xd8fbff, 0.95], [0.66, 0.03, 0x6fdcff, 0.2]]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(idx);
+  return g;
+}

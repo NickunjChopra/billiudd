@@ -4,11 +4,13 @@ import * as THREE from 'three';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const DEG = Math.PI / 180;
+// The cat sits close when slow and further off the faster it goes.
+const reachFor = (speed) => 0.78 + 0.67 * clamp((speed - 38) / 132, 0, 1);
 
 export function createCameraRig(world) {
   const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 4000);
   camera.rotation.order = 'YXZ';
-  let yaw = 0, pitch = 0, roll = 0, fov = 62, shake = 0, t = 0, blend = 1;
+  let yaw = 0, pitch = 0, roll = 0, fov = 62, shake = 0, t = 0, blend = 1, reach = 1;
   const from = { az: Math.PI, dist: 9, up: 0.6, fov: 50, drop: 0 };
   const now = { az: 0, dist: 9, up: 3, fov: 62, drop: 0.25 };
   const portrait = () => camera.aspect < 1;
@@ -37,6 +39,7 @@ export function createCameraRig(world) {
   function beginChase(s) {
     Object.assign(from, now);
     yaw = s.yaw; pitch = 0; roll = 0; fov = portrait() ? 76 : 62;
+    reach = reachFor(s.speed);
     blend = 0;
   }
 
@@ -47,7 +50,8 @@ export function createCameraRig(world) {
     roll = damp(roll, s.bank * 0.22, 4.4, dt);
     const speed01 = clamp((s.speed - 55) / 100, 0, 1);
     fov = damp(fov, (portrait() ? 76 : 62) + speed01 * (portrait() ? 14 : 20), 2.2, dt);
-    const dist = portrait() ? 12.4 : 7.8;
+    reach = damp(reach, reachFor(s.speed), 2.4, dt);
+    const dist = (portrait() ? 12.4 : 7.8) * reach;
     now.az = yaw;
     now.dist = dist * Math.cos(pitch * 0.6);
     now.up = dist * 0.3 - Math.sin(pitch * 0.7) * dist * 0.85;

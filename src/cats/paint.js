@@ -64,6 +64,41 @@ export function faceTexture(look) {
   const { ink, lid } = look;
   const ex = look.eyeX, ey = look.eyeY, rx = look.eyeRx * U, ry = look.eyeRy * U;
 
+  // closed-eye strokes; glowing eyes get a dark edge so they read on gold
+  const lidLine = (w, draw) => {
+    if (look.glow) { line(w + 12, ink, draw); line(w + 4, '#36c6ee', draw); line(w - 4, lid, draw); }
+    else line(w, lid, draw);
+  };
+  // powered-suit eye: cyan halo, flat slightly slanted top, round bottom, a hint of pupil
+  const glowEye = (x, y, side, wide) => {
+    const sx = rx * (wide ? 1.08 : 1), sy = ry * (wide ? 1.12 : 1);
+    const halo = g.createRadialGradient(x, y, sx * 0.6, x, y, sx * 1.55);
+    halo.addColorStop(0, 'rgba(90,225,255,0.95)'); halo.addColorStop(1, 'rgba(90,225,255,0)');
+    oval(x, y, sx * 1.55, sx * 1.55, halo);
+    const shape = () => {
+      g.beginPath();
+      g.moveTo(x + side * sx * 1.08, y - sy * 0.82);
+      g.quadraticCurveTo(x, y - sy * 1.02, x - side * sx, y - sy * 0.55);
+      g.bezierCurveTo(x - side * sx * 1.08, y + sy * 1.3, x + side * sx * 1.02, y + sy * 1.3, x + side * sx * 1.08, y - sy * 0.82);
+      g.closePath();
+    };
+    const grad = g.createRadialGradient(x, y + sy * 0.25, 0, x, y + sy * 0.1, sx * 1.15);
+    grad.addColorStop(0, '#fff'); grad.addColorStop(0.45, '#dffaff'); grad.addColorStop(1, '#3fd0f5');
+    shape(); g.fillStyle = grad; g.fill();
+    line(9, '#123c52', shape);
+    oval(x - side * sx * 0.05, y + sy * 0.08, sx * (wide ? 0.17 : 0.27), sy * (wide ? 0.2 : 0.4), '#14607f');
+    oval(x - sx * 0.3, y - sy * 0.3, sx * 0.22, sy * 0.17, '#fff', -0.4);
+    if (!wide) { // determined brow: erased, so the faceplate itself cuts across the eye
+      g.save(); g.globalCompositeOperation = 'destination-out';
+      g.beginPath();
+      g.moveTo(x + side * (sx + 16), y - sy * 0.95); g.lineTo(x - side * (sx + 14), y - sy * 0.42);
+      g.lineTo(x - side * (sx + 14), y - sy - 30); g.lineTo(x + side * (sx + 16), y - sy - 30);
+      g.closePath(); g.fill();
+      g.restore();
+      line(8, look.brow, () => { g.moveTo(x + side * sx * 1.12, y - sy * 0.94); g.lineTo(x - side * sx * 1.02, y - sy * 0.47); });
+    }
+  };
+
   const openEye = (x, y, side, wide) => {
     const sx = rx * (wide ? 1.08 : 1), sy = ry * (wide ? 1.1 : 1);
     if (look.rim) oval(x, y, sx + 7, sy + 7, look.rim);
@@ -106,10 +141,10 @@ export function faceTexture(look) {
 
     for (const s of [-1, 1]) {
       const x = X(s * ex), y = Y(ey);
-      if (name === 'open' || name === 'wide') openEye(x, y, s, name === 'wide');
-      else if (name === 'blink') line(13, lid, () => { g.moveTo(x - rx * 0.85, y + 4); g.quadraticCurveTo(x, y + ry * 0.55, x + rx * 0.85, y + 4); });
-      else if (name === 'happy') line(15, lid, () => { g.moveTo(x - rx * 0.85, y + ry * 0.25); g.quadraticCurveTo(x, y - ry * 0.75, x + rx * 0.85, y + ry * 0.25); });
-      else line(15, lid, () => { // ">" on screen left, "<" on screen right
+      if (name === 'open' || name === 'wide') (look.glow ? glowEye : openEye)(x, y, s, name === 'wide');
+      else if (name === 'blink') lidLine(13, () => { g.moveTo(x - rx * 0.85, y + 4); g.quadraticCurveTo(x, y + ry * 0.55, x + rx * 0.85, y + 4); });
+      else if (name === 'happy') lidLine(15, () => { g.moveTo(x - rx * 0.85, y + ry * 0.25); g.quadraticCurveTo(x, y - ry * 0.75, x + rx * 0.85, y + ry * 0.25); });
+      else lidLine(15, () => { // ">" on screen left, "<" on screen right
         const d = x < CW / 2 ? 1 : -1;
         g.moveTo(x - d * rx * 0.75, y - ry * 0.55); g.lineTo(x + d * rx * 0.6, y); g.lineTo(x - d * rx * 0.75, y + ry * 0.55);
       });

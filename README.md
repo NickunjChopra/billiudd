@@ -15,4 +15,17 @@ Cats are in `src/cats.js`, flight feel in `src/flight.js`, terrain and colours i
 
 **Options in the address:** `?q=low|med|high` fixes the graphics quality, `?debug` shows the frame rate, `?seed=123` picks a world.
 
-**Tests:** `npm test`. Individually: `node --test test/flight.mjs test/pickups.mjs test/tilt.mjs`, `node test/world.mjs`, and `node test/controls.mjs` / `node test/tilt-browser.mjs` / `node test/fullscreen.mjs` (need Playwright Chromium).
+**Tests:** `npm test`. Individually: `node --test test/flight.mjs test/pickups.mjs test/tilt.mjs test/stick.mjs`, `node test/world.mjs`, and `node test/controls.mjs` / `node test/tilt-browser.mjs` / `node test/fullscreen.mjs` (need Playwright Chromium).
+
+## Reels
+
+`npm run reels` makes ready-to-post Instagram Reels (1080x1920, 15 s, with text and sound) plus a cover picture for each, in `reels/out/`. It draws every frame offline, so a slow computer only takes longer. Needs Playwright Chromium and `ffmpeg`.
+
+- `npm run reels -- laddu chomu` renders just those; `npm run reels -- --list` shows them all.
+- `--preview` quick small version for checking the text. `--hook="your line"` replaces the first caption.
+- `--fresh` finds a new world and flight. `--scout=20` only tries 20 worlds and reports the best seed.
+- Also: `--seed=N`, `--fps=60`, `--jobs=N`, `--silent`.
+
+Per reel you can also set `"biome"` (`meadow`, `lakes`, `autumn`, `desert`, `snow`: the whole reel happens there), `"tour": [biomes]` (hard cuts with a name label), and `"cta"` / `"bio"` for the end card. A biome reel's spot comes from its seed, so after the world changes, re-scout: `npm run reels -- kamal --scout=24`, then put the best seed in `reels/reels.json`. `"skim": n` aims the dips n metres above the ground (kamal uses -20 to hug the water).
+
+Text, cats, time of day and seeds are in `reels/reels.json`; `*word*` turns a word gold. Plain text only, no emoji. If you change a seed, check the golden caption still lines up with a golden ring (`--scout=1 --seed=N` prints the times).

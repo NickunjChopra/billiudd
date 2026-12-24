@@ -260,7 +260,7 @@ export function createPickups(scene, { world, random = Math.random }) {
     for (const f of fish) {
       if (!f.active) continue;
       // Left behind: drop it before the chase camera flies through it.
-      if ((f.pos.x - pos.x) * ax + (f.pos.z - pos.z) * az < -6) { f.active = false; continue; }
+      if ((f.pos.x - pos.x) * ax + (f.pos.z - pos.z) * az < -4) { f.active = false; continue; }
       const t = l2 > 0 ? clamp(v.subVectors(f.pos, prev).dot(w) / l2, 0, 1) : 0;
       const d = v.copy(prev).addScaledVector(w, t).distanceTo(f.pos);
       if (d < 13) f.pulled = true;

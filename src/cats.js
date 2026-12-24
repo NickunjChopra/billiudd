@@ -1,6 +1,6 @@
 // The flying cats: model building and animation.
 import * as THREE from 'three';
-import { OUTLINE, smoothNormals, withOutline, paintFlat, blob, ellipsoid, rings, merge, cloth, tailTube } from './cats/geo.js';
+import { OUTLINE, smoothNormals, withOutline, paintFlat, blob, ellipsoid, rings, merge, cloth, tailTube, glowDisc, flameGeometry } from './cats/geo.js';
 import { markingTexture, faceTexture, showExpr, patch, edge, mix, rgb, FACE, EXPR } from './cats/paint.js';
 
 export const CATS = [
@@ -8,10 +8,13 @@ export const CATS = [
   { id: 'jamun', name: 'Jamun', blurb: 'A dapper tuxedo who never musses a whisker.', color: '#1fa39a' },
   { id: 'barfi', name: 'Barfi', blurb: 'A fluffy calico with teeny wings and big dreams.', color: '#e8739a' },
   { id: 'chomu', name: 'Chomu', blurb: 'He is the night. He is also late for dinner.', color: '#f2b705' },
+  { id: 'lokhand', name: 'Lokhand', blurb: 'Built his own suit. Still scared of the vacuum cleaner.', color: '#d3222f' },
 ];
 
 const INK = '#4a2f2a';
 const PINK = 0xf78ca0;
+// Lokhand's suit
+const RED = 0xc8202c, DARK_RED = 0x8e1420, GOLD = 0xf5b829, LIGHT_GOLD = 0xffdf7a, GUN = 0x3b3f4c;
 const { sin, cos, max, min, abs, exp, sqrt, PI } = Math;
 const lerp = THREE.MathUtils.lerp;
 const smooth = (a, b, v) => THREE.MathUtils.smoothstep(v, a, b);
@@ -52,6 +55,14 @@ const LOOKS = {
     face: { eyeX: 0.4, eyeY: -0.04, eyeRx: 0.185, eyeRy: 0.195, iris: ['#2d4a78', '#7fb4e8', '#eafaff'], rim: '#f4f7ff', brow: '#262733', ink: '#2c2024', lid: '#f4f7ff', blush: 'rgba(255,120,150,0.38)' },
     whisker: 0xe9ebf5,
   },
+  lokhand: { // the iron cat: powered suit, gold faceplate, glowing eyes, repulsors on the soles
+    head: [0.69, 0.585, 0.59], body: [0.55, 0.49, 0.53], cheek: 0.07, tuft: 0,
+    ear: { w: 0.24, h: 0.48, x: 0.62, tilt: 0.3, round: 0.18 },
+    leg: { front: 0.43, hind: 0.36, r: 0.158 },
+    tail: { len: 1.1, r: 0.12 },
+    face: { eyeX: 0.39, eyeY: -0.05, eyeRx: 0.178, eyeRy: 0.19, glow: true, brow: '#f5b829', ink: '#4a1c20', lid: '#bff4ff', blush: 'rgba(255,90,80,0.18)' },
+    whisker: GUN,
+  },
 };
 
 // ---------- coat patterns (unit direction on the part; -Z is the nose end) ----------
@@ -59,6 +70,7 @@ const C = {
   orange: rgb(0xf7a445), stripe: rgb(0xd5691f), cream: rgb(0xfff0d2),
   tux: rgb(0x333a4e), white: rgb(0xfbf8f2),
   cowl: rgb(0x2a2b38), dusk: rgb(0x737b93), mist: rgb(0xd3d6e2),
+  red: rgb(RED), seam: rgb(DARK_RED), gold: rgb(GOLD), shine: rgb(LIGHT_GOLD), gun: rgb(GUN),
   calico: rgb(0xfff4e2), ginger: rgb(0xf29a3e), cocoa: rgb(0x6b4234),
 };
 const set = (out, c) => { out[0] = c[0]; out[1] = c[1]; out[2] = c[2]; };
@@ -102,7 +114,60 @@ HEAD_COAT.chomu = (x, y, z, o) => {
   if (z < 0.35) mix(o, C.mist, edge(-0.252 + 0.02 * abs(x) - y, 0.012) * edge(0.35 - z, 0.03));
 };
 
+// half width of the faceplate at height y: wide at the eyes, narrowing to the chin
+const PLATE = [[-1, 0.12], [-0.74, 0.27], [-0.5, 0.42], [-0.24, 0.67], [0.04, 0.73], [0.24, 0.67], [0.4, 0.46], [0.6, 0.3]];
+function plateWidth(y) {
+  let i = 1;
+  while (i < PLATE.length - 1 && y > PLATE[i][0]) i++;
+  const [y0, w0] = PLATE[i - 1], [y1, w1] = PLATE[i];
+  return lerp(w0, w1, max(0, min(1, (y - y0) / (y1 - y0))));
+}
+// dark-red panel line along the zero of a signed distance
+const seam = (o, d, k = 1, w = 0.022) => mix(o, C.seam, edge(w - abs(d), 0.012) * k);
+
+HEAD_COAT.lokhand = (x, y, z, o) => {
+  set(o, C.red);
+  const ax = abs(x), front = z < 0.15;
+  const top = 0.35 + 0.15 * max(0, 1 - ax / 0.2); // short peak in the middle of the forehead
+  const d = front ? min(plateWidth(y) - ax, top - y) : -1;
+  // crown seam, from the peak over to the nape
+  seam(o, x, y > (front ? top : -0.2) ? 1 : 0, 0.016);
+  // round side bolts and a seam across the back of the head
+  const bolt = Math.hypot(y + 0.02, z - 0.12);
+  if (ax > 0.7) { mix(o, C.gold, edge(0.13 - bolt)); seam(o, bolt - 0.15); }
+  seam(o, y + 0.3 - 0.18 * x * x, z > 0.45 ? 1 : 0);
+  if (front) {
+    mix(o, C.gold, edge(d));
+    mix(o, C.shine, edge(1 - Math.hypot(x / 0.2, (y - 0.3) / 0.09), 0.5) * edge(d - 0.04, 0.05));
+    seam(o, d, 1, 0.026);
+  }
+};
+
 const BODY_COAT = {
+  lokhand(x, y, z, o) {
+    set(o, C.red);
+    const ax = abs(x);
+    // gunmetal belly (the chest end stays red)
+    const belly = min(-0.62 - y, z + 0.5);
+    mix(o, C.gun, edge(belly));
+    seam(o, belly);
+    // gold flank panels
+    const flank = min(min(ax - 0.66, 0.34 - z), min(z + 0.55, min(0.36 - y, y + 0.46)));
+    mix(o, C.gold, edge(flank));
+    seam(o, flank, 1, 0.028);
+    // gold back plate tapering into a spine down to the tail
+    const half = lerp(0.52, 0.2, smooth(0.25, 0.85, z));
+    const spine = y > 0 ? min(half - ax, 0.94 - z) : -1;
+    mix(o, C.gold, edge(spine));
+    seam(o, spine, 1, 0.028);
+    for (const s of [0.72, 0.88]) seam(o, z - s + 0.5 * ax, spine > 0 ? 1 : 0, 0.022);
+    // round gold hip plates on the rump cheeks
+    const hip = 0.27 - Math.hypot(ax - 0.67, y - 0.14, z - 0.71);
+    mix(o, C.gold, edge(hip));
+    seam(o, hip, 1, 0.028);
+    seam(o, hip - 0.11, 1, 0.02);
+    seam(o, x, z > 0.75 && y > -0.6 ? 1 : 0, 0.018);
+  },
   chomu(x, y, z, o) {
     set(o, C.dusk);
     mix(o, C.mist, edge(1 - Math.hypot(x / 0.55, (y + 0.55) / 0.6, (z + 0.75) / 0.8), 0.05));
@@ -129,18 +194,21 @@ const BODY_COAT = {
 
 // leg colours: [upper, paw] for front-left(-x), front-right, hind-left, hind-right
 const LEGS = {
+  lokhand: [[RED, RED], [RED, RED], [RED, RED], [RED, RED]],
   chomu: [[0x737b93, 0x2a2b38], [0x737b93, 0x2a2b38], [0x737b93, 0x2a2b38], [0x737b93, 0x2a2b38]],
   laddu: [[0xf7a445, 0xfff0d2], [0xf7a445, 0xfff0d2], [0xf7a445, 0xfff0d2], [0xf7a445, 0xfff0d2]],
   jamun: [[0x333a4e, 0xfbf8f2], [0x333a4e, 0xfbf8f2], [0x333a4e, 0xfbf8f2], [0x333a4e, 0xfbf8f2]],
   barfi: [[0xfff4e2, 0xfff4e2], [0xf29a3e, 0xfff4e2], [0x6b4234, 0xfff4e2], [0xfff4e2, 0xfff4e2]],
 };
 const TAIL_COAT = {
+  lokhand: (s) => (s > 0.84 ? GUN : (s > 0.24 && s < 0.37) || (s > 0.55 && s < 0.68) ? GOLD : abs(s - 0.12) < 0.02 || abs(s - 0.46) < 0.022 || abs(s - 0.77) < 0.022 ? DARK_RED : RED),
   chomu: (s) => (s > 0.62 ? 0x2a2b38 : 0x737b93),
   laddu: (s) => (s > 0.86 || (s > 0.3 && s < 0.42) || (s > 0.57 && s < 0.69) ? 0xd5691f : 0xf7a445),
   jamun: (s) => (s > 0.84 ? 0xfbf8f2 : 0x333a4e),
   barfi: (s) => (s < 0.3 ? 0xfff4e2 : s < 0.62 ? 0xf29a3e : s < 0.8 ? 0x6b4234 : 0xfff4e2),
 };
 const EARS = { // [left(-x) , right] outer colour, tip colour
+  lokhand: [[RED, GOLD], [RED, GOLD]],
   chomu: [[0x2a2b38, 0x2a2b38], [0x2a2b38, 0x2a2b38]],
   laddu: [[0xf7a445, 0xd5691f], [0xf7a445, 0xd5691f]],
   jamun: [[0x333a4e, 0x333a4e], [0x333a4e, 0x333a4e]],
@@ -172,7 +240,7 @@ function bodyShape([a, b, c]) {
   };
 }
 
-function earGeometry(ear, colors, tufted) {
+function earGeometry(ear, colors, tufted, lining = 0xffa3b4) {
   const [outer, tip] = colors, seg = 20, rows = 12;
   const pos = [], col = [], idx = [], c = new THREE.Color(), n = seg + 1;
   // v: base(0) to rounded tip(1)
@@ -224,7 +292,7 @@ function earGeometry(ear, colors, tufted) {
   inner.setAttribute('position', new THREE.Float32BufferAttribute(ip, 3));
   inner.setIndex(ii);
   inner.computeVertexNormals();
-  paintFlat(withOutline(inner, 0), 0xffa3b4);
+  paintFlat(withOutline(inner, 0), lining);
   const parts = [shell, inner];
   if (tufted) { // fluffy wisps at the base of the inner ear
     for (const [x, rz, h] of [[-0.09, 0.55, 0.17], [0.0, 0.05, 0.2], [0.09, -0.5, 0.16]]) {
@@ -237,17 +305,27 @@ function earGeometry(ear, colors, tufted) {
   return merge(parts);
 }
 
-// Leg hangs along -Y from its pivot; the sole (with toe beans) faces -Y.
-function legGeometry(L, r, upper, paw) {
+// Leg hangs along -Y from its pivot; the sole (toe beans, or a repulsor rim) faces -Y.
+// suit: { pad } adds a gold joint band and repulsor rim; pad = -1|1 adds a shoulder pad on that side.
+function legGeometry(L, r, upper, paw, suit) {
   const row = (y, rx, c, z = 0, rz = rx) => ({ y, rx, rz, z, c });
   const s = -L * 0.56;
   const list = [
     row(r * 0.9, 0.001, upper), row(r * 0.66, r * 0.68, upper), row(0, r * 1.02, upper), row(-L * 0.3, r * 0.92, upper),
-    row(s, r * 0.88, upper), row(s, r * 0.88, paw), row(-L * 0.7, r * 1.02, paw, -r * 0.14, r * 1.1),
+    row(s, r * 0.88, upper), ...(suit ? [row(s, r * 1.04, GOLD), row(-L * 0.68, r * 1.12, GOLD, -r * 0.1, r * 1.18)] : []),
+    row(suit ? -L * 0.68 : s, r * (suit ? 0.98 : 0.88), paw, suit ? -r * 0.1 : 0), row(-L * 0.7, r * 1.02, paw, -r * 0.14, r * 1.1),
     row(-L * 0.84, r * 1.14, paw, -r * 0.24, r * 1.26), row(-L * 0.95, r * 1.02, paw, -r * 0.24, r * 1.14),
     row(-L, r * 0.72, paw, -r * 0.22, r * 0.82), row(-L - 0.008, 0.001, paw, -r * 0.22),
   ];
   const parts = [rings(list, 14)];
+  if (suit) {
+    const rim = new THREE.TorusGeometry(r * 0.66, r * 0.17, 5, 16);
+    rim.rotateX(PI / 2).translate(0, -L - 0.012, -r * 0.22);
+    rim.deleteAttribute('uv');
+    parts.push(paintFlat(withOutline(smoothNormals(rim), 0), GUN));
+    if (suit.pad) parts.push(ellipsoid(r * 0.82, r * 0.68, r * 1.04, GOLD, 10, 8).translate(suit.pad * r * 0.56, r * 0.22, 0));
+    return merge(parts);
+  }
   const bean = (x, z, rx, rz) => {
     const b = ellipsoid(r * rx, r * 0.16, r * rz, PINK, 8, 6);
     b.attributes.ow.array.fill(0);
@@ -366,6 +444,7 @@ export function createCat(id) {
   group.add(rig);
 
   const shape = headShape(look);
+  const iron = id === 'lokhand';
   const skin = (coat, w, h) => kit.toon({ map: kit.own(markingTexture(w, h, coat[id])) });
 
   // ----- head -----
@@ -377,12 +456,12 @@ export function createCat(id) {
   showExpr(faceTex, EXPR.open);
   head.add(new THREE.Mesh(kit.own(faceGeometry(shape)), kit.toon({
     map: faceTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    emissive: 0xffffff, emissiveMap: faceTex, emissiveIntensity: 0.22,
+    emissive: 0xffffff, emissiveMap: faceTex, emissiveIntensity: iron ? 0.55 : 0.22,
   })));
   const whiskerMat = kit.own(new THREE.MeshBasicMaterial({ color: look.whisker }));
   head.add(new THREE.Mesh(kit.own(whiskerGeometry(shape)), whiskerMat));
   const ears = [-1, 1].map((side, i) => {
-    const e = kit.part(earGeometry(look.ear, EARS[id][i], id === 'barfi'), kit.vc, head);
+    const e = kit.part(earGeometry(look.ear, EARS[id][i], id === 'barfi', iron ? GOLD : undefined), kit.vc, head);
     shape(unit(side * look.ear.x, 0.72, -0.04), e.position).multiplyScalar(0.9);
     e.userData.side = side;
     e.rotation.order = 'ZXY';
@@ -390,15 +469,32 @@ export function createCat(id) {
   });
 
   // ----- body -----
-  const body = kit.part(blob(32, 24, bodyShape(look.body)), skin(BODY_COAT, 256, 128), rig);
+  const body = kit.part(blob(32, 24, bodyShape(look.body)), iron ? skin(BODY_COAT, 512, 256) : skin(BODY_COAT, 256, 128), rig);
 
   // ----- legs -----
-  const legs = [];
+  const legs = [], flames = [];
+  // unlit parts for anything that glows
+  const glowMat = iron && kit.own(new THREE.MeshBasicMaterial({ vertexColors: true }));
+  const flameMat = iron && kit.own(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  const soleGeo = iron && kit.own(glowDisc(look.leg.r * 0.62).rotateX(-PI / 2));
+  const flameGeo = iron && kit.own(flameGeometry(look.leg.r * 0.74));
   for (const front of [true, false]) {
     for (const side of [-1, 1]) {
       const [upper, paw] = LEGS[id][legs.length];
       const L = front ? look.leg.front : look.leg.hind;
-      const leg = kit.part(legGeometry(L, look.leg.r * (front ? 1 : 1.08), upper, paw), kit.vc, rig);
+      const r = look.leg.r * (front ? 1 : 1.08);
+      const leg = kit.part(legGeometry(L, r, upper, paw, iron && { pad: front ? side : 0 }), kit.vc, rig);
+      if (iron) {
+        const sole = new THREE.Mesh(soleGeo, glowMat);
+        sole.position.set(0, -L - 0.022, -r * 0.22);
+        leg.add(sole);
+        if (!front) {
+          const f = new THREE.Mesh(flameGeo, flameMat);
+          f.position.copy(sole.position);
+          leg.add(f);
+          flames.push(f);
+        }
+      }
       leg.rotation.order = 'YXZ';
       leg.userData = { front, side };
       legs.push(leg);
@@ -421,10 +517,10 @@ export function createCat(id) {
   const caped = id === 'laddu' || id === 'chomu', hero = id === 'chomu';
   if (id !== 'barfi') {
     const clothMat = kit.toon({ vertexColors: true, side: THREE.DoubleSide });
-    const main = hero ? 0x343655 : caped ? 0xe8373f : 0x1fb0a6;
+    const main = iron ? GOLD : hero ? 0x343655 : caped ? 0xe8373f : 0x1fb0a6;
     // neck wrap: a fat torus hugging the chest
-    const ring = new THREE.TorusGeometry(1, caped ? 0.12 : 0.21, 8, 28);
-    ring.scale(look.body[0] * 0.87, look.body[1] * 0.87, caped ? 0.36 : 0.4);
+    const ring = new THREE.TorusGeometry(1, caped ? 0.12 : iron ? 0.115 : 0.21, 8, 28);
+    ring.scale(look.body[0] * 0.87, look.body[1] * 0.87, caped || iron ? 0.36 : 0.4);
     ring.deleteAttribute('uv');
     paintFlat(withOutline(smoothNormals(ring)), main);
     acc.neck = kit.part(ring, kit.vc, rig);
@@ -434,7 +530,22 @@ export function createCat(id) {
       rig.add(m);
       return m;
     };
-    if (hero) {
+    if (iron) {
+      // arc reactors: a big one on the chest, a small one on the upper back
+      const reactor = (R, parent) => {
+        const rim = new THREE.TorusGeometry(R, R * 0.24, 6, 20);
+        rim.deleteAttribute('uv');
+        paintFlat(withOutline(smoothNormals(rim)), GUN);
+        const mesh = kit.part(rim, kit.vc, parent);
+        mesh.add(new THREE.Mesh(kit.own(glowDisc(R * 0.96)), glowMat));
+        return mesh;
+      };
+      acc.reactor = reactor(0.125, rig);
+      const back = reactor(0.115, body), at = bodyShape(look.body);
+      const p = at(unit(0, 1, 0.3), new THREE.Vector3()), q = at(unit(0, 1, 0.6), new THREE.Vector3());
+      back.position.copy(p).add(q).multiplyScalar(0.5).y += 0.045;
+      back.rotation.x = PI / 2 - Math.atan2(q.y - p.y, q.z - p.z) + 0.4; // raised on the back, tipped towards the chase camera
+    } else if (hero) {
       // enough columns for the scalloped hem
       acc.cape = make([-1, -0.94, -0.94, -0.84, -0.72, -0.6, -0.48, -0.4, -0.333, -0.26, -0.16, 0, 0.16, 0.26, 0.333, 0.4, 0.48, 0.6, 0.72, 0.84, 0.94, 0.94, 1], 12);
       // chest badge: a little cat head on gold
@@ -633,6 +744,19 @@ export function createCat(id) {
       acc.ends.forEach((e, i) => { endSide = i ? 1 : -1; e.geometry.userData.update(endShape); });
       acc.button.position.set(0, lerp(-0.17, -b * 0.93, m), lerp(-a - 0.07, -0.2, m));
       acc.button.rotation.x = lerp(0, -0.9, m);
+    }
+    if (acc.reactor) {
+      acc.reactor.position.set(0, lerp(-0.27, -0.4, m), lerp(-a * 0.93 - 0.05, -0.2, m));
+      acc.reactor.rotation.x = lerp(-0.12, -0.9, m);
+    }
+    for (let i = 0; i < flames.length; i++) { // repulsors: longer and brighter with speed
+      const f = flames[i];
+      const flicker = 1 + 0.09 * sin(clock * 43 + i * 2) + 0.06 * sin(clock * 71 + i);
+      const sputter = tumble > 0.02 ? max(0, sin(clock * 37 + i * 2.6)) : 1;
+      const len = lerp(0.35, 1.1, max(0, min(1, speed))) * flicker * sputter * m;
+      f.visible = m > 0.03 && len > 0.02;
+      f.scale.set(0.85 + 0.25 * speed, len, 0.85 + 0.25 * speed);
+      flameMat.opacity = 0.8 + 0.2 * speed;
     }
     if (acc.wings) {
       const flap = sin(clock * lerp(5, 9 + 5 * speed, m) + 0.6);

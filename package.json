@@ -7,7 +7,8 @@
   "scripts": {
     "build": "node build.mjs",
     "dev": "node build.mjs --serve",
-    "test": "node --test test/flight.mjs test/pickups.mjs test/tilt.mjs && node test/world.mjs"
+    "test": "node --test test/flight.mjs test/pickups.mjs test/tilt.mjs test/stick.mjs && node test/world.mjs",
+    "reels": "node reels/render.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"

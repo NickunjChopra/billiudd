@@ -1,0 +1,61 @@
+{
+  "defaults": {
+    "duration": 15,
+    "fps": 30,
+    "endCard": 3,
+    "url": "billiudd.nickunjchopra.com",
+    "cta": "Play free in your browser",
+    "bio": "Link in bio"
+  },
+  "reels": {
+    "laddu": {
+      "cat": "laddu", "seed": 21, "time": "sunrise", "golden": [2, 3],
+      "captions": [
+        { "at": 0, "for": 2.6, "text": "I made a game where you're a *flying cat*" },
+        { "at": 3.0, "for": 2.8, "text": "Dive to go *faster*" },
+        { "at": 6.5, "for": 3.0, "text": "Golden ring = *barrel roll*" }
+      ]
+    },
+    "roster": {
+      "cat": "barfi", "seed": 11, "time": "day", "golden": [2, 3], "roster": true,
+      "captions": [
+        { "at": 0, "for": 3.5, "text": "Pick your *pilot*" },
+        { "at": 4.0, "for": 2.8, "text": "Now *fly*" },
+        { "at": 7.3, "for": 3.0, "text": "Eat every fish" }
+      ]
+    },
+    "jamun": {
+      "cat": "jamun", "seed": 17, "time": "sunset", "golden": [2, 3],
+      "captions": [
+        { "at": 0, "for": 2.8, "text": "POV: you're a *tuxedo cat* with wings" },
+        { "at": 3.3, "for": 2.8, "text": "Chase the rings" },
+        { "at": 7.0, "for": 3.2, "text": "Skim the ground for *speed*" }
+      ]
+    },
+    "chomu": {
+      "cat": "chomu", "seed": 15, "time": "night", "golden": [2, 3],
+      "captions": [
+        { "at": 0, "for": 2.6, "text": "He is the *night*" },
+        { "at": 3.2, "for": 3.0, "text": "He is also *late for dinner*" },
+        { "at": 7.0, "for": 3.0, "text": "Fish count as dinner" }
+      ]
+    },
+    "barfi": {
+      "cat": "barfi", "seed": 21, "time": "day", "golden": [2, 3],
+      "captions": [
+        { "at": 0, "for": 2.8, "text": "Teeny wings. *Big dreams.*" },
+        { "at": 3.4, "for": 2.8, "text": "Fly through the rings" },
+        { "at": 7.4, "for": 3.2, "text": "No download. *Just fly.*" }
+      ]
+    },
+    "kamal": {
+      "cat": "chomu", "seed": 1, "time": "sunrise", "golden": [2, 3], "biome": "lakes", "skim": -20,
+      "cta": "Free hai. *Abhi khelo!*", "bio": "Link bio mein hai",
+      "captions": [
+        { "at": 0, "for": 2.8, "text": "Itna *sukoon* kahan milega?" },
+        { "at": 3.4, "for": 2.8, "text": "Paani ko *chhoo ke* udo" },
+        { "at": 7.0, "for": 3.0, "text": "Machhli dikhi? *Kha jao*" }
+      ]
+    }
+  }
+}

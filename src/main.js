@@ -134,7 +134,7 @@ function boot() {
   ui.setBest(best);
   input.onStick = (x0, y0, x, y) => (x0 === undefined ? ui.stickHide() : ui.stick(x0, y0, x, y));
 
-  const pitchOf = (id) => ({ laddu: 0.85, jamun: 1, barfi: 1.2, chomu: 0.7 })[id] ?? 1;
+  const pitchOf = (id) => ({ laddu: 0.85, jamun: 1, barfi: 1.2, chomu: 0.7, lokhand: 0.78 })[id] ?? 1;
   const night = () => clamp((0.12 - world.sunDir.y) / 0.3, 0, 1);
   function music(on) { audio.setMusic(on, night()); }
 
